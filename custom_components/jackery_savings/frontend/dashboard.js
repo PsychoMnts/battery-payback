@@ -3,6 +3,12 @@ const energy = new Intl.NumberFormat("nl-NL", { maximumFractionDigits: 2 });
 const rate = new Intl.NumberFormat("nl-NL", { maximumFractionDigits: 4, minimumFractionDigits: 2 });
 
 const percent = new Intl.NumberFormat("nl-NL", { style: "percent", maximumFractionDigits: 1 });
+const exportSources = {
+  tibber_saldering: "Tibber-voorschot 2026",
+  tibber_beursprijs: "Tibber-beursprijs · schatting",
+  sensor: "Eigen terugleverprijssensor",
+  geen_tarief: "Tarief ontbreekt",
+};
 const periods = { day: "Dag", month: "Maand", year: "Jaar", all: "Sinds begin meting" };
 const chartTitles = { day: "Per uur", month: "Per dag", year: "Per maand", all: "Per maand · laatste 24 maanden" };
 
@@ -193,6 +199,8 @@ class JackerySavingsPanel extends HTMLElement {
               ${accent === "grid" ? `
                 <div class="info"><span>Inkoopprijs nu</span><strong id="import-price">—</strong></div>
                 <div class="info"><span>Terugleverprijs nu</span><strong id="export-price">—</strong></div>
+                <div class="info"><span>Bron terugleverprijs</span><strong id="export-source">—</strong></div>
+                <p class="note" id="export-note" hidden></p>
               ` : ""}
               ${accent === "solar" ? '<p class="note" id="solar-note" hidden></p>' : ""}
             </section>
@@ -201,7 +209,7 @@ class JackerySavingsPanel extends HTMLElement {
             <h2><ha-icon icon="mdi:clipboard-pulse-outline" aria-hidden="true"></ha-icon>Meetkwaliteit</h2>
             <div class="info"><span>Verplichte meetinput</span><strong id="health">—</strong></div>
             <div class="info"><span>Laatste meting</span><strong id="last-measurement">—</strong></div>
-            <p class="note">De eurobedragen zijn schattingen. De berekening gebruikt meetintervallen, geen Tibber-jaarafrekening. Bij ontbrekende terugleverprijs rekent de analyser met de inkoopprijs.</p>
+            <p class="note">De eurobedragen zijn schattingen. De berekening gebruikt meetintervallen, geen Tibber-jaarafrekening.</p>
           </section>
         </div>
         <section class="chart" aria-labelledby="chart-title">
@@ -318,6 +326,17 @@ class JackerySavingsPanel extends HTMLElement {
     const formatRate = (value) => Number.isFinite(value) ? `€ ${rate.format(value)}/kWh` : "—";
     show("import-price", online ? formatRate(attrs.current_price) : "—");
     show("export-price", online ? formatRate(attrs.current_export_price) : "—");
+    show("export-source", online ? (exportSources[attrs.export_rate_source] ?? "—") : "—");
+    const exportNotes = [];
+    if (Number.isFinite(attrs.observed_tax_correction) && attrs.observed_tax_correction > 0) {
+      exportNotes.push(`Indicatieve correctie energiebelasting over 2026: ${money.format(attrs.observed_tax_correction)} op basis van gemeten import en export. De jaarfactuur gebruikt de volledige meetperiode.`);
+    }
+    if (attrs.unpriced_export_kwh > 0) {
+      exportNotes.push(`${energy.format(attrs.unpriced_export_kwh)} kWh teruglevering sinds de start heeft geen tarief gekregen.`);
+    }
+    const exportNote = this.shadowRoot.getElementById("export-note");
+    exportNote.hidden = exportNotes.length === 0;
+    exportNote.textContent = exportNotes.join(" ");
     show("health", online ? "Beschikbaar" : "Wacht op meetdata");
     show("last-measurement", displayDate(attrs.last_measurement, {
       dateStyle: "short", timeStyle: "short",
