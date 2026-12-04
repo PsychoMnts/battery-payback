@@ -15,7 +15,10 @@ from .tariffs import DEFAULT_PURCHASE_FEE, DEFAULT_SALE_FEE_2026, ENERGY_TAX_202
 
 REQUIRED_METERS = (CONF_BATTERY_CHARGE, CONF_BATTERY_DISCHARGE, CONF_GRID_IMPORT)
 OPTIONAL_METERS = (CONF_SOLAR, CONF_GRID_EXPORT, CONF_PV_CHARGE, CONF_BATTERY_EXPORT)
-OPTIONAL_ENTITIES = (*OPTIONAL_METERS, CONF_EXPORT_PRICE)
+SOC = "battery_soc"
+PURCHASE_DATE = "battery_purchase_date"
+PURCHASE_COST = "battery_purchase_cost"
+OPTIONAL_ENTITIES = (*OPTIONAL_METERS, CONF_EXPORT_PRICE, SOC, PURCHASE_DATE)
 
 
 def _schema(defaults: dict | None = None) -> vol.Schema:
@@ -31,6 +34,20 @@ def _schema(defaults: dict | None = None) -> vol.Schema:
         fields[marker(key, description=description)] = (
             price if key in (CONF_PRICE, CONF_EXPORT_PRICE) else meter
         )
+    for key, field_selector in (
+        (SOC, selector.EntitySelector(selector.EntitySelectorConfig(
+            filter=[selector.EntityFilterSelectorConfig(domain="sensor", unit_of_measurement="%")],
+        ))),
+        (PURCHASE_DATE, selector.DateSelector()),
+    ):
+        description = {"suggested_value": defaults[key]} if defaults.get(key) else None
+        fields[vol.Optional(key, description=description)] = field_selector
+    fields[vol.Optional(PURCHASE_COST, default=defaults.get(PURCHASE_COST, 0))] = (
+        selector.NumberSelector(selector.NumberSelectorConfig(
+            min=0, max=1000000, step=0.01, mode=selector.NumberSelectorMode.BOX,
+            unit_of_measurement="€",
+        ))
+    )
     for key, default, minimum, maximum in (
         (CONF_ROUND_TRIP_EFFICIENCY, 0.9, 0.1, 1.0),
         (CONF_SALE_FEE, DEFAULT_SALE_FEE_2026, 0, 1),
@@ -72,7 +89,8 @@ class JackerySavingsOptionsFlow(config_entries.OptionsFlow):
     async def async_step_init(self, user_input: dict | None = None):
         if user_input is not None and _distinct_meters(user_input):
             # An empty option must override the original config entry value.
-            data = {**dict.fromkeys(OPTIONAL_ENTITIES), **user_input}
+            data = {**dict.fromkeys((*OPTIONAL_ENTITIES, PURCHASE_COST)), **user_input}
+            data[PURCHASE_COST] = data[PURCHASE_COST] or 0
             return self.async_create_entry(title="", data=data)
         merged = {**self.config_entry.data, **self.config_entry.options}
         return self.async_show_form(

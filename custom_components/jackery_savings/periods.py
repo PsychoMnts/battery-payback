@@ -35,9 +35,9 @@ class PeriodTotals:
                 totals[metric] = totals.get(metric, 0.0) + value
 
         self._retain("hour", 72)
-        self._retain("day", 62)
+        self._retain("day", 1116)
         self._retain("month", 36)
-        self._retain("year", 2)
+        self._retain("year", 3)
 
     def _retain(self, period: str, limit: int) -> None:
         buckets = self.buckets[period]
@@ -59,6 +59,12 @@ class PeriodTotals:
         ]
         return {
             "started_at": self.started_at,
+            "today": day,
+            "months": self.buckets["month"],
+            "days": [
+                [*point, round(self.buckets["day"][point[0]].get("observed_seconds", 0))]
+                for point in self._series("day", sorted(self.buckets["day"]))
+            ],
             "totals": {
                 "day": self.buckets["day"].get(day, {}),
                 "month": self.buckets["month"].get(month, {}),

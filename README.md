@@ -6,15 +6,25 @@ Custom integration die **alleen meet en analyseert**. De integratie stuurt de Ja
 
 ## Dashboard
 
-![Jackery Analyser met periodeknoppen, accurrendement en een grafiek van de geschatte besparing per dag](docs/images/jackery-dashboard-maandoverzicht-v0.3.png)
+![Overzicht met dagscore, maandnavigatie en besparingen per bron](docs/images/jackery-dashboard-overzicht-v0.5.png)
 
-*Maandoverzicht met fictieve meetgegevens, RTE in procenten en de besparingsgrafiek per dag.*
+*Voorbeeldgegevens. Het overzicht opent op de huidige maand. Blader met **Vorige maand** en **Volgende maand** door maanden met opgeslagen metingen.*
 
-Na het instellen van de integratie verschijnt **Jackery Analyser** automatisch in de zijbalk van Home Assistant. Het dashboard toont aparte kaarten voor de accu, zonnepanelen, het stroomnet en meetkwaliteit. Bij de waardes staat aangegeven welke bedragen schattingen zijn. Kies **Dag**, **Maand**, **Jaar** of **Sinds begin meting**. De grafiek toont de geschatte besparing per uur, dag of maand. In de stand **Sinds begin meting** zie je maximaal 24 maanden in de grafiek en kun je via een waarde de bijbehorende entiteit in Home Assistant openen. De huidige dag, maand en het jaar lopen tot de laatste meting.
+- **Overzicht** toont de dagscore voor vandaag en de bijdrage van accu en zonnepanelen. Kies **Dag**, **Maand**, **Jaar** of **Sinds begin meting**. De kaarten tonen ook het eerste en laatste gemeten SOC binnen de gekozen periode.
+- **Analyse** combineert de laad- en ontlaadtijdlijn met het inkooptarief. Kies een meetdag en selecteer een punt met je muis of de pijltjestoetsen. De tabel vergelijkt de gekozen maand met de vorige maand en dezelfde maand een jaar eerder, in euro’s en kWh.
+- **Terugverdientijd** vergelijkt jouw aanschaf- en installatiekosten met het geboekte accuresultaat. Vul de kosten en startdatum in bij de opties van de integratie. Je kunt apart aanvinken dat de prognose ook ontbrekende dagen schat.
 
-Het dashboard toont RTE uit metingen als ontladen kWh gedeeld door geladen kWh. Dit percentage kan boven 100% uitkomen als de accu aan het einde van de periode minder vol is. Zonder gemeten laadenergie blijft het veld leeg. Het ingestelde modelrendement staat er apart bij.
+![Analyse met tijdlijn van de accu, stroomprijs en vergelijking per maand](docs/images/jackery-dashboard-analyse-v0.5.png)
 
-Het dashboard is een custom panel met JavaScript. Het bestand staat in de integratiemap en wordt lokaal door Home Assistant geladen. De integratie koppelt de meetwaarden automatisch, ook bij gewijzigde namen van de dashboardentiteiten.
+![Terugverdientijd met aanschafkosten, geboekt accuresultaat en optionele historische schatting](docs/images/jackery-dashboard-terugverdientijd-v0.5.png)
+
+### Meetgegevens en schattingen
+
+Voor SOC kies je optioneel een batterijpercentage uit je Jackery-integratie. Het dashboard toont de eerste en laatste beschikbare meting binnen de periode. Verschilt het laadniveau, dan kan ontladen kWh gedeeld door geladen kWh een vertekend rendement geven. Zonder afzonderlijke PV-laadmeter blijft de bronverdeling bij AC-laden onzeker.
+
+De tijdlijn bewaart circa 50 uur aan nieuwe waarnemingen. Maandtotalen blijven maximaal 36 maanden beschikbaar. Daggrafieken voor eerdere maanden kunnen alleen dagen tonen die nog in het archief zitten. Een ontbrekende periode verschijnt als streepje in de vergelijking.
+
+De terugverdientijd gebruikt alleen accubesparing. De prognose gebruikt het gemiddelde van maximaal 30 dagen met minstens 22 uur bruikbare metingen per dag en verschijnt vanaf zeven zulke dagen. Eventueel vul je zelf een netto opbrengst per dag in. De historische schatting telt alleen hele dagen zonder boeking mee. Dagen waarvan de energie later via een cumulatieve teller is geboekt, of waarover het bewaarde archief onvoldoende zekerheid geeft, blijven buiten de schatting. De optie wijzigt geen eerder opgeslagen meetwaarden of eurototalen.
 
 ### Dashboard openen
 
@@ -39,6 +49,8 @@ Voeg **Jackery Savings Analyser** toe in **Instellingen → Apparaten & diensten
 | Zonnepanelen naar accu | Optioneel. Voeg de aparte teller toe als je zonnepanelen rechtstreeks op de Jackery zijn aangesloten. |
 | Accu naar net | Optioneel. Gebruik de aparte Jackery-teller voor export uit de accu als deze stroom ook op de Pulse-teruglevermeter terechtkomt. |
 | Eigen netto terugleverprijs | Optioneel. Laat leeg bij één Tibber-prijssensor. |
+| Acculaadniveau (SOC) | Optioneel. Kies het laadpercentage van je accu, bijvoorbeeld **Average SOC**. |
+| Aanschafkosten en startdatum | Optioneel. Vul alleen de accu en bijbehorende installatie in. |
 
 De Pulse meet wat de meterkast passeert. De teruglevermeter bevat daarom alleen stroom die daadwerkelijk het net op gaat. Voor totale opwek heb je de meter van je omvormer nodig. **Load** was het veld voor het huishoudelijk stroomverbruik. Het werd niet gebruikt in de berekening en is uit het formulier gehaald.
 
@@ -47,7 +59,7 @@ De analyser controleert elke vijf minuten de verschillen tussen opeenvolgende me
 ## Uitkomsten
 
 - Accu netto: geschatte waarde van ontladen energie minus geschatte laadkosten per interval. Als zonne-laadenergie en netontlading afzonderlijk zijn gekoppeld, gebruikt de berekening daarvoor de terugleverprijs. Slimme sturing en het tegenfeitelijke jaarresultaat vragen nog aanvullende gegevens.
-- Zonnepanelen: geschatte directe zonne-energie (opwek min zonne-export min gemeten directe zonne-lading per interval, begrensd op nul) tegen de inkoopprijs plus teruglevering tegen de ingestelde of afgeleide terugleverprijs. Dit wordt op het moment van de vijfminutenmeting geboekt.
+- Zonnepanelen: geschatte directe zonne-energie (opwek min zonne-export min gemeten directe zonne-lading per interval, begrensd op nul) tegen de inkoopprijs plus teruglevering tegen de ingestelde of afgeleide terugleverprijs. Apart gemeten zonnestroom naar de accu krijgt bij zonnepanelen dezelfde terugleverwaarde die bij de accu als gemiste opbrengst wordt geboekt. Daardoor valt die interne overdracht weg in de dagscore. Dit wordt op het moment van de vijfminutenmeting geboekt.
 - Accuverlies (model): ontlaadenergie gedeeld door ingesteld rendement minus ontlaadenergie.
 - Laad-ontlaadverschil: gemeten tellerdelta laden minus ontladen. Dit is **geen** zuiver conversieverlies: verandering in state of charge (SOC), meetgrenzen, laadbron en meetonnauwkeurigheid zitten hierin.
 - Gemeten netafname, teruglevering en opwek geven aparte energietotalen.
@@ -73,10 +85,10 @@ De automatische check in deze versie controleert of de vereiste meetinput beschi
 ## Installatie
 
 1. Open [Jackery Savings Analyser in Home Assistant](https://my.home-assistant.io/redirect/hacs_repository/?owner=PsychoMnts&repository=jackery-analyser&category=integration). Hiermee open je de repository in Marketplace (Home Assistant 2026.11 en nieuwer) of HACS.
-2. Installeer versie **0.4.0**. Herstart Home Assistant als daarom wordt gevraagd.
+2. Installeer versie **0.5.0**. Herstart Home Assistant als daarom wordt gevraagd.
 3. Ga naar **Instellingen → Apparaten & diensten → Integratie toevoegen** en zoek op **Jackery Savings Analyser**. Kies je energiesensoren en Tibber-prijsentiteit.
 4. Open **Jackery Analyser** in de zijbalk. Zie [Dashboard openen](#dashboard-openen) als je het paneel niet ziet.
 
-Handmatig installeren kan ook. Download de broncode bij de [release](https://github.com/PsychoMnts/jackery-analyser/releases/tag/v0.4.0), kopieer de volledige map `custom_components/jackery_savings` naar `<config>/custom_components/jackery_savings` en herstart Home Assistant. Volg daarna stap 3.
+Handmatig installeren kan ook. Download de broncode bij de [release](https://github.com/PsychoMnts/jackery-analyser/releases/tag/v0.5.0), kopieer de volledige map `custom_components/jackery_savings` naar `<config>/custom_components/jackery_savings` en herstart Home Assistant. Volg daarna stap 3.
 
 De integratie is nog niet gevalideerd tegen een draaiende Home Assistant-installatie.

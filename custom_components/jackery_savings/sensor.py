@@ -26,6 +26,7 @@ DESCRIPTIONS = [
     Description("solar_direct_kwh", "Zonne-energie direct gebruikt (geschat)", UnitOfEnergy.KILO_WATT_HOUR, SensorDeviceClass.ENERGY, SensorStateClass.TOTAL_INCREASING),
     Description("estimated_battery_loss_kwh", "Conversieverlies (model)", UnitOfEnergy.KILO_WATT_HOUR, SensorDeviceClass.ENERGY, SensorStateClass.TOTAL_INCREASING),
     Description("charge_discharge_gap_kwh", "Laad-ontlaadverschil (incl. SOC-wijziging)", UnitOfEnergy.KILO_WATT_HOUR, SensorDeviceClass.ENERGY),
+    Description("solar_to_battery_value", "Waarde zonnestroom naar accu (geschat)", "EUR", SensorDeviceClass.MONETARY, SensorStateClass.TOTAL),
     Description("solar_export_value", "Waarde teruglevering (geschat)", "EUR", SensorDeviceClass.MONETARY, SensorStateClass.TOTAL),
     Description("battery_charge_kwh", "Accu geladen", UnitOfEnergy.KILO_WATT_HOUR, SensorDeviceClass.ENERGY, SensorStateClass.TOTAL_INCREASING),
     Description("battery_discharge_kwh", "Accu ontladen", UnitOfEnergy.KILO_WATT_HOUR, SensorDeviceClass.ENERGY, SensorStateClass.TOTAL_INCREASING),

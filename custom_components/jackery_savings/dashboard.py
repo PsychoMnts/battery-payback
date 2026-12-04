@@ -12,9 +12,14 @@ MODULE_URL = "/jackery_savings_assets/dashboard.js"
 
 async def async_register_assets(hass: HomeAssistant) -> None:
     """Serve the bundled script once per Home Assistant process."""
-    script = Path(__file__).parent / "frontend" / "dashboard.js"
+    frontend = Path(__file__).parent / "frontend"
     await hass.http.async_register_static_paths(
-        [StaticPathConfig(MODULE_URL, str(script), cache_headers=False)]
+        [
+            StaticPathConfig(
+                f"/jackery_savings_assets/{name}", str(frontend / name), cache_headers=False
+            )
+            for name in ("dashboard.js", "insights.js")
+        ]
     )
 
 

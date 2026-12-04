@@ -12,7 +12,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
 class InputHealth(CoordinatorEntity, BinarySensorEntity):
     _attr_has_entity_name = True
     _attr_name = "Meetdata compleet"
-    _unrecorded_attributes = frozenset({"dashboard_periods"})
+    _unrecorded_attributes = frozenset({"dashboard_periods", "battery_samples", "soc_boundaries"})
     def __init__(self, coordinator, entry):
         super().__init__(coordinator)
         self._entry_id = entry.entry_id
@@ -30,7 +30,7 @@ class InputHealth(CoordinatorEntity, BinarySensorEntity):
             "inputs_available": data.get("inputs_available", {}),
             "inputs_configured": {
                 key: bool(self.coordinator.config.get(key))
-                for key in ("solar", "grid_export", "export_price")
+                for key in ("solar", "grid_export", "export_price", "pv_charge", "battery_export", "battery_soc")
             },
             "accounting_quality": data.get("data_quality"),
             "current_price": data.get("current_price"),
@@ -39,6 +39,10 @@ class InputHealth(CoordinatorEntity, BinarySensorEntity):
             "unpriced_export_kwh": data.get("unpriced_export_kwh"),
             "current_export_price": data.get("current_export_price"),
             "dashboard_periods": data.get("dashboard_periods"),
+            "battery_samples": data.get("battery_samples"),
+            "soc_boundaries": data.get("soc_boundaries"),
+            "investment": data.get("investment"),
+            "settings_url": f"/config/integrations/integration/{DOMAIN}",
             "round_trip_efficiency": data.get("round_trip_efficiency"),
             "last_measurement": data.get("last_updated"),
         }

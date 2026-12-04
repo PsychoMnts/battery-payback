@@ -15,6 +15,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 
 from homeassistant.util import dt as dt_util
 
+from .analysis_data import BatteryActivity
 from .const import SCAN_INTERVAL
 from .periods import PeriodTotals
 from .tariffs import (
@@ -41,6 +42,7 @@ class JackerySavingsCoordinator(DataUpdateCoordinator[dict]):
         self.previous: dict[str, float] = {}
         self.previous_entities: dict[str, str] = {}
         self.periods = PeriodTotals()
+        self.activity = BatteryActivity()
         self._loaded = False
 
     async def _async_update_data(self) -> dict:
@@ -51,6 +53,7 @@ class JackerySavingsCoordinator(DataUpdateCoordinator[dict]):
                 self.previous = saved.get("previous", {})
                 self.previous_entities = saved.get("previous_entities", {})
                 self.periods.restore(saved.get("periods", {}))
+                self.activity.restore(saved.get("activity", {}))
             self._loaded = True
         now = dt_util.now()
         keys = {
@@ -114,10 +117,11 @@ class JackerySavingsCoordinator(DataUpdateCoordinator[dict]):
         direct_solar = max(0.0, solar - solar_export - pv_charge)
         monetary_export_rate = rate.value if rate.value is not None else 0.0
         export_value = solar_export * monetary_export_rate
+        pv_transfer_value = pv_charge * monetary_export_rate
         increments = {
             "battery_charge_kwh": grid_charge + pv_charge,
             "battery_discharge_kwh": home_discharge + battery_export,
-            "battery_charge_cost": grid_charge * price + pv_charge * monetary_export_rate,
+            "battery_charge_cost": grid_charge * price + pv_transfer_value,
             "battery_discharge_value": home_discharge * price + battery_export * monetary_export_rate,
             "unpriced_export_kwh": export if rate.value is None else 0.0,
             "grid_import_kwh": deltas.get("grid_import", 0.0),
@@ -125,7 +129,8 @@ class JackerySavingsCoordinator(DataUpdateCoordinator[dict]):
             "solar_generation_kwh": solar,
             "solar_direct_kwh": direct_solar,
             "solar_export_value": export_value,
-            "solar_savings": direct_solar * price + export_value,
+            "solar_to_battery_value": pv_transfer_value,
+            "solar_savings": direct_solar * price + export_value + pv_transfer_value,
         }
         for key, increment in increments.items():
             self.totals[key] = self.totals.get(key, 0.0) + increment
@@ -135,8 +140,18 @@ class JackerySavingsCoordinator(DataUpdateCoordinator[dict]):
         self.totals["estimated_battery_loss_kwh"] = discharge / efficiency - discharge
         self.totals["charge_discharge_gap_kwh"] = charge - discharge
         self.totals["battery_net_savings"] = self.totals["battery_discharge_value"] - self.totals["battery_charge_cost"]
+        previous_time = dt_util.parse_datetime(self.totals["last_updated"] or "")
+        elapsed = now.timestamp() - previous_time.timestamp() if previous_time else 0
+        consecutive = 0 < elapsed <= 450
+        battery_keys = ("battery_charge", "battery_discharge", "pv_charge", "battery_export")
+        complete = all(key in deltas for key in battery_keys if keys[key])
+        priced = rate.value is not None or not (keys["pv_charge"] or keys["battery_export"])
         if deltas:
-            self.periods.add(now, increments)
+            self.periods.add(now, {
+                **increments,
+                "observed_seconds": elapsed if consecutive and complete and priced else 0,
+            })
+        self.activity.add(now, price, deltas, self._read_soc(), consecutive and complete, previous_time)
         self.totals["last_updated"] = now.isoformat()
         self.totals["data_quality"] = "estimated"
         await self.store.async_save({
@@ -144,8 +159,13 @@ class JackerySavingsCoordinator(DataUpdateCoordinator[dict]):
             "previous": self.previous,
             "previous_entities": self.previous_entities,
             "periods": self.periods.as_dict(),
+            "activity": self.activity.as_dict(),
         })
         dashboard_periods = self.periods.dashboard(now)
+        dashboard_periods["estimate_coverage"] = {
+            "activity_started_on": self.activity.started_on,
+            "recovered_spans": self.activity.recovered_spans,
+        }
         year = self.periods.buckets["year"].get("2026", {})
         # These are observed totals, which may omit earlier months or outages.
         # Keep the indicative adjustment separate from monthly invoice accrual.
@@ -163,7 +183,24 @@ class JackerySavingsCoordinator(DataUpdateCoordinator[dict]):
             if year and keys["grid_export"] else None,
             "inputs_available": {key: value is not None for key, value in values.items()},
             "dashboard_periods": dashboard_periods,
+            "battery_samples": self.activity.samples,
+            "soc_boundaries": self.activity.soc,
+            "investment": {
+                "cost": self.config.get("battery_purchase_cost", 0),
+                "date": self.config.get("battery_purchase_date"),
+            },
         }
+
+    def _read_soc(self) -> float | None:
+        entity_id = self.config.get("battery_soc")
+        state = self.hass.states.get(entity_id) if entity_id else None
+        if state is None or state.attributes.get("unit_of_measurement") != "%":
+            return None
+        try:
+            value = float(state.state)
+        except (TypeError, ValueError):
+            return None
+        return value if 0 <= value <= 100 else None
 
     def _read_state(self, entity_id: str, *, price: bool) -> float | None:
         state = self.hass.states.get(entity_id)

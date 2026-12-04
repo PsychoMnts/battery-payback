@@ -1,5 +1,8 @@
-const money = new Intl.NumberFormat("nl-NL", { style: "currency", currency: "EUR" });
-const energy = new Intl.NumberFormat("nl-NL", { maximumFractionDigits: 2 });
+import {
+  batteryResult, dayLabel, energy, estimatePayback, money, monthLabel,
+  renderActivity, renderComparison,
+} from "./insights.js";
+
 const rate = new Intl.NumberFormat("nl-NL", { maximumFractionDigits: 4, minimumFractionDigits: 2 });
 
 const percent = new Intl.NumberFormat("nl-NL", { style: "percent", maximumFractionDigits: 1 });
@@ -10,6 +13,7 @@ const exportSources = {
   geen_tarief: "Tarief ontbreekt",
 };
 const periods = { day: "Dag", month: "Maand", year: "Jaar", all: "Sinds begin meting" };
+const tabs = { overview: "Overzicht", analysis: "Analyse", payback: "Terugverdientijd" };
 const chartTitles = { day: "Per uur", month: "Per dag", year: "Per maand", all: "Per maand · laatste 24 maanden" };
 
 function chartLabel(key, period, timeZone) {
@@ -55,6 +59,7 @@ const groups = [
       ["solar_generation_kwh", "Opgewekt", "energy", ["solar"]],
       ["solar_direct_kwh", "Direct zelf gebruikt · schatting", "energy", ["solar", "grid_export"]],
       ["solar_export_value", "Waarde van teruglevering · schatting", "money", ["grid_export"]],
+      ["solar_to_battery_value", "Waarde van zonnestroom naar accu", "money", ["pv_charge"]],
     ],
   },
   {
@@ -78,6 +83,7 @@ class JackerySavingsPanel extends HTMLElement {
   constructor() {
     super();
     this._period = "month";
+    this._tab = "overview";
     this.attachShadow({ mode: "open" });
     this.shadowRoot.innerHTML = `
       <style>
@@ -104,7 +110,45 @@ class JackerySavingsPanel extends HTMLElement {
         h1, h2, p { margin: 0; }
         h1 { font-size: 1.25rem; font-weight: 600; }
         main { max-width: 1080px; margin: auto; padding: 20px clamp(12px, 3vw, 32px) 36px; }
-        .intro { margin-block-end: 18px; color: var(--secondary-text-color); }
+        [hidden] { display: none !important; }
+        .tabs, .navigation {
+          display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block-end: 12px;
+        }
+        .tabs { border-bottom: 1px solid var(--divider-color); gap: 16px; }
+        .tabs button, .navigation button {
+          font: inherit; color: inherit; background: transparent; padding: 8px 12px;
+          border: 0; cursor: pointer;
+        }
+        .tabs button { border-bottom: 3px solid transparent; }
+        .tabs button[aria-pressed="true"] { border-color: var(--primary-color); font-weight: 650; }
+        .navigation button { border: 1px solid var(--divider-color); border-radius: 8px; }
+        .navigation button:disabled { opacity: .46; cursor: default; }
+        .day-score {
+          padding: 16px; margin-block-end: 16px; background: var(--secondary-background-color);
+        }
+        .day-score strong { font-size: clamp(1.15rem, 3vw, 1.65rem); text-align: start; }
+        .day-score p { margin-block-start: 5px; }
+        .stack > section { margin-block-end: 16px; }
+        .table-wrap, .activity-wrap { overflow-x: auto; }
+        table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+        th, td { padding: 10px 12px; border-block-start: 1px solid var(--divider-color); text-align: end; white-space: nowrap; }
+        th:first-child { text-align: start; }
+        canvas { display: block; width: 100%; min-width: 660px; height: auto; }
+        canvas:focus-visible { outline: 2px solid var(--primary-color); outline-offset: -2px; }
+        .activity-legend { padding-inline: 16px; }
+        .activity-legend span:nth-child(1) { --series-color: #3869b3; }
+        .activity-legend span:nth-child(2) { --series-color: #b46509; }
+        .activity-legend span:nth-child(3) { --series-color: #168264; }
+        .activity-legend span:nth-child(4) { --series-color: #8252af; }
+        .activity-legend span:nth-child(5) { --series-color: #8c99a5; }
+        .planning { padding: 0 16px 16px; display: grid; gap: 12px; }
+        .planning input[type="number"] {
+          display: block; margin-block-start: 4px; padding: 7px;
+          background: var(--card-background-color); color: inherit;
+          border: 1px solid var(--divider-color); border-radius: 6px; font: inherit;
+        }
+        .settings-link { color: var(--primary-color); }
+
         .periods { display: flex; flex-wrap: wrap; gap: 8px; margin-block-end: 12px; }
         .periods button {
           padding: 8px 14px; border: 1px solid var(--divider-color);
@@ -181,9 +225,18 @@ class JackerySavingsPanel extends HTMLElement {
       </style>
       <header><ha-menu-button></ha-menu-button><h1>Jackery Analyser</h1></header>
       <main>
+        <nav class="tabs" aria-label="Jackery dashboard">
+          ${Object.entries(tabs).map(([key, label]) => `<button type="button" data-tab="${key}" aria-pressed="${key === this._tab}">${label}</button>`).join("")}
+        </nav>
+        <div id="view-overview">
+        <section class="day-score" aria-label="Dagscore">
+          <strong id="score">Vandaag · wacht op meetgegevens</strong>
+          <p id="score-details"></p>
+        </section>
         <div class="periods" role="group" aria-label="Meetperiode">
           ${Object.entries(periods).map(([key, label]) => `<button type="button" data-period="${key}" aria-pressed="${key === this._period}">${label}</button>`).join("")}
         </div>
+        <div id="overview-navigation"></div>
         <p class="period-label" id="period-label"></p>
         <p class="period-note" id="period-note"></p>
         <div class="dashboard-grid">
@@ -194,6 +247,7 @@ class JackerySavingsPanel extends HTMLElement {
               ${accent === "battery" ? `
                 <div class="info"><span>RTE uit metingen</span><strong id="measured-rte">—</strong></div>
                 <div class="info"><span>Ingesteld modelrendement</span><strong id="model-rte">—</strong></div>
+                <div class="info"><span>SOC eerste en laatste meting</span><strong id="overview-soc">—</strong></div>
                 <p class="note">RTE uit metingen is ontladen kWh gedeeld door geladen kWh. Een ander laadniveau aan het eind van de periode kan dit percentage vertekenen.</p>
               ` : ""}
               ${accent === "grid" ? `
@@ -222,12 +276,78 @@ class JackerySavingsPanel extends HTMLElement {
           </div>
           <p class="chart-value" id="chart-value" aria-live="polite"></p>
         </section>
+        </div>
+        <div class="stack" id="view-analysis" hidden>
+          <section aria-labelledby="activity-title">
+            <h2 id="activity-title">Accuactiviteit en stroomprijs</h2>
+            <div class="navigation activity-legend">
+              <label for="activity-day">Meetdag</label>
+              <select id="activity-day"></select>
+            </div>
+            <div class="legend activity-legend">
+              <span>Laden uit net/AC</span><span>Laden uit PV</span><span>Ontladen</span>
+              <span>Gemengd</span><span>Stilstand</span>
+            </div>
+            <div class="activity-wrap">
+              <canvas id="activity" width="1056" height="305" tabindex="0"
+                aria-label="Tijdlijn. Gebruik de pijltjestoetsen om een meetinterval te bekijken."></canvas>
+            </div>
+            <p class="note" id="activity-detail"></p>
+            <div class="info"><span>SOC bij eerste en laatste meting</span><strong id="day-soc">—</strong></div>
+            <p class="note">De oranje lijn is het inkooptarief. Balken boven nul tonen ontladen, balken onder nul tonen laden. Selecteer een meetinterval voor cijfers per bron. Onderbrekingen blijven leeg of grijs.</p>
+          </section>
+          <section>
+            <h2>Maanden vergelijken</h2>
+            <div id="analysis-navigation" class="activity-legend"></div>
+            <div class="table-wrap"><table id="comparison"></table></div>
+            <p class="note">De lopende maand telt tot de laatste meting. Eerdere maanden tonen alle beschikbare boekingen voor die maand. Een streepje betekent dat de meting of periode ontbreekt.</p>
+          </section>
+        </div>
+        <div class="stack" id="view-payback" hidden>
+          <section>
+            <h2>Terugverdientijd accu</h2>
+            <p class="note" id="investment-description"></p>
+            <div class="info"><span>Aanschaf en installatie</span><strong id="purchase-cost">—</strong></div>
+            <div class="info"><span>Geboekt accuresultaat sinds aanschaf</span><strong id="purchase-known">—</strong></div>
+            <div class="info"><span>Geschat voor ontbrekende dagen</span><strong id="purchase-history">—</strong></div>
+            <div class="info"><span>Resterend terug te verdienen</span><strong id="purchase-remaining">—</strong></div>
+            <div class="info"><span>Verwachte terugverdien­datum</span><strong id="purchase-date">—</strong></div>
+            <p class="note" id="investment-summary"></p>
+            <div class="planning">
+              <label><input id="include-missing" type="checkbox"> Schat eerdere dagen zonder meting</label>
+              <label for="daily-assumption">Eigen daginschatting in euro (optioneel)
+                <input id="daily-assumption" type="number" step="0.01" placeholder="Automatisch uit metingen">
+              </label>
+              <a class="settings-link" id="investment-settings">Aanschafkosten en startdatum instellen</a>
+            </div>
+            <p class="note">De prognose gebruikt maximaal 30 recente, voldoende gemeten dagen (minimaal zeven). Je eigen daginschatting kan dit gemiddelde vervangen. Geschatte dagen blijven apart van de geboekte historie. De besparing van zonnepanelen telt hier niet mee.</p>
+          </section>
+        </div>
+        <template id="month-controls">
+        <div class="navigation" id="month-navigation" aria-label="Maand kiezen">
+          <button type="button" data-month="-1">← Vorige maand</button>
+          <strong id="selected-month"></strong>
+          <button type="button" data-month="1">Volgende maand →</button>
+        </div>
+        </template>
       </main>`;
+    this._monthControls = this.shadowRoot.getElementById("month-controls").content.firstElementChild.cloneNode(true);
     this._metrics = groups.flatMap(({ rows }) => rows).map(([key, , unit, inputs]) => ({
       key, unit, inputs,
       button: this.shadowRoot.querySelector(`[data-metric="${key}"]`),
     }));
     this.shadowRoot.addEventListener("click", (event) => {
+      const tab = event.target.closest("button[data-tab]")?.dataset.tab;
+      if (tab) {
+        this._tab = tab;
+        this._update();
+      }
+      const offset = Number(event.target.closest("button[data-month]")?.dataset.month);
+      if (offset) {
+        const next = this._months[this._monthIndex + offset];
+        this._selectedMonth = next === this._months.at(-1) ? null : next;
+        this._update();
+      }
       const period = event.target.closest("button[data-period]")?.dataset.period;
       if (period && period !== this._period) {
         this._period = period;
@@ -242,6 +362,12 @@ class JackerySavingsPanel extends HTMLElement {
         }));
       }
     });
+    this.shadowRoot.getElementById("activity-day").addEventListener("change", (event) => {
+      this._activityDay = event.target.value;
+      this._update();
+    });
+    this.shadowRoot.getElementById("include-missing").addEventListener("change", () => this._update());
+    this.shadowRoot.getElementById("daily-assumption").addEventListener("input", () => this._update());
   }
 
   set hass(hass) {
@@ -276,10 +402,48 @@ class JackerySavingsPanel extends HTMLElement {
     const period = this._period;
     const dashboard = attrs.dashboard_periods;
     const timeZone = this._hass.config?.time_zone;
-    const totals = dashboard?.totals?.[period] ?? {};
+    const months = dashboard?.months ?? {};
+    const thisMonth = dashboard?.today?.slice(0, 7);
+    this._months = [...new Set([...Object.keys(months), thisMonth].filter(Boolean))].sort();
+    const month = this._months.includes(this._selectedMonth) ? this._selectedMonth : thisMonth;
+    this._monthIndex = this._months.indexOf(month);
+    const isPastMonth = period === "month" && month !== thisMonth;
+    const totals = (isPastMonth ? months[month] : dashboard?.totals?.[period]) ?? {};
     const allTime = period === "all";
     const online = health?.state === "on";
-    const show = (id, value) => { this.shadowRoot.getElementById(id).textContent = value; };
+    const node = (id) => this.shadowRoot.getElementById(id);
+    const show = (id, value) => { node(id).textContent = value; };
+    for (const tab of Object.keys(tabs)) {
+      node(`view-${tab}`).hidden = tab !== this._tab;
+      this.shadowRoot.querySelector(`[data-tab="${tab}"]`).setAttribute("aria-pressed", String(tab === this._tab));
+    }
+    const navHost = this._tab === "analysis" ? node("analysis-navigation") : node("overview-navigation");
+    if (this._monthControls.parentElement !== navHost) navHost.append(this._monthControls);
+    this._monthControls.hidden = !month || (this._tab === "overview" && period !== "month");
+    this._monthControls.querySelector("#selected-month").textContent = monthLabel(month);
+    this._monthControls.querySelector('[data-month="-1"]').disabled = this._monthIndex <= 0;
+    this._monthControls.querySelector('[data-month="1"]').disabled = this._monthIndex >= this._months.length - 1;
+
+    const showSolar = Boolean(configured.solar && configured.grid_export);
+    const battery = batteryResult(dashboard?.totals?.day);
+    const solar = showSolar ? dashboard?.totals?.day?.solar_savings : null;
+    const total = (battery ?? 0) + (solar ?? 0);
+    const score = battery === null && !Number.isFinite(solar) ? "Vandaag · wacht op meetgegevens" :
+      total < 0 ? `Vandaag ${money.format(-total)} geschatte meerkosten` :
+        `Vandaag ${money.format(total)} geschat bespaard`;
+    show("score", score);
+    show("score-details", `Accu ${battery === null ? "—" : money.format(battery)} · Zonnepanelen ${Number.isFinite(solar) ? money.format(solar) : "—"}`);
+
+    const socKey = { day: dashboard?.today, month, year: thisMonth?.slice(0, 4), all: "all" }[period];
+    this._showSoc(node("overview-soc"), attrs.soc_boundaries?.[period]?.[socKey], timeZone);
+    if (this._tab === "analysis") {
+      this._updateAnalysis(attrs, configured, months, month, showSolar, timeZone);
+    }
+    if (this._tab === "payback") {
+      const value = Number(states.get("battery_net_savings")?.state);
+      this._updatePayback(attrs, dashboard, value);
+    }
+    if (this._tab !== "overview") return;
     for (const button of this.shadowRoot.querySelectorAll("[data-period]")) {
       button.setAttribute("aria-pressed", String(button.dataset.period === period));
     }
@@ -288,7 +452,8 @@ class JackerySavingsPanel extends HTMLElement {
       month: { month: "long", year: "numeric" },
       year: { year: "numeric" },
     };
-    show("period-label", allTime ? periods.all : displayDate(attrs.last_measurement, dateOptions[period], timeZone));
+    show("period-label", period === "month" ? "" :
+      allTime ? periods.all : displayDate(attrs.last_measurement, dateOptions[period], timeZone));
     const started = dashboard?.started_at;
     show("period-note", allTime
       ? "Totalen sinds de start. Selecteer een waarde om de geschiedenis te openen."
@@ -310,6 +475,7 @@ class JackerySavingsPanel extends HTMLElement {
     };
     for (const { key, unit, inputs = [], button } of this._metrics) {
       const state = states.get(key);
+      button.hidden = key === "solar_to_battery_value" && !configured.pv_charge;
       const number = allTime ? read(key) : (derived[key] ?? read(key));
       const ready = online && Number.isFinite(number) &&
         inputs.every((input) => available[input] === true);
@@ -321,8 +487,10 @@ class JackerySavingsPanel extends HTMLElement {
     }
     show("measured-rte", online && charge > 0 && Number.isFinite(discharge) ? percent.format(discharge / charge) : "—");
     show("model-rte", Number.isFinite(efficiency) ? percent.format(efficiency) : "—");
-    const showSolar = Boolean(configured.solar && configured.grid_export);
-    this._renderChart(period, dashboard?.series?.[period] ?? [], showSolar, timeZone);
+    const series = isPastMonth
+      ? (dashboard?.days ?? []).filter(([day]) => day.startsWith(month))
+      : dashboard?.series?.[period] ?? [];
+    this._renderChart(period, series, showSolar, timeZone);
     const formatRate = (value) => Number.isFinite(value) ? `€ ${rate.format(value)}/kWh` : "—";
     show("import-price", online ? formatRate(attrs.current_price) : "—");
     show("export-price", online ? formatRate(attrs.current_export_price) : "—");
@@ -346,6 +514,77 @@ class JackerySavingsPanel extends HTMLElement {
     solarNote.hidden = Boolean(configured.solar && configured.grid_export);
     solarNote.textContent = "Koppel zonne-opwek en teruglevering in de integratie voor het volledige zonneoverzicht.";
   }
+  _showSoc(node, boundary, timeZone) {
+    if (!boundary) {
+      node.textContent = "—";
+      node.removeAttribute("title");
+      return;
+    }
+    const [first, start, last, end] = boundary;
+    node.textContent = start === end ? `${energy.format(first)}% · één meting` :
+      `${energy.format(first)}% → ${energy.format(last)}%`;
+    const format = (stamp) => displayDate(stamp, { dateStyle: "short", timeStyle: "short" }, timeZone);
+    node.title = `Eerste meting: ${format(start)} · Laatste meting: ${format(end)}`;
+  }
+
+  _updateAnalysis(attrs, configured, months, month, showSolar, timeZone) {
+    const node = (id) => this.shadowRoot.getElementById(id);
+    const select = node("activity-day");
+    const samples = attrs.battery_samples ?? [];
+    const days = [...new Set(samples.map(([date]) => date.slice(0, 10)))].reverse();
+    if (JSON.stringify(days) !== this._activityDays) {
+      this._activityDays = JSON.stringify(days);
+      select.replaceChildren(...days.map((day) => new Option(dayLabel(day), day)));
+    }
+    const day = days.includes(this._activityDay) ? this._activityDay : days[0];
+    select.disabled = !day;
+    if (day) select.value = day;
+    const points = day ? samples.filter(([stamp]) => stamp.startsWith(day)) : [];
+    const signature = JSON.stringify([points, configured.pv_charge, timeZone]);
+    if (signature !== this._activitySignature) {
+      this._activitySignature = signature;
+      renderActivity(node("activity"), node("activity-detail"), points, configured, timeZone);
+    }
+    this._showSoc(node("day-soc"), attrs.soc_boundaries?.day?.[day], timeZone);
+    const table = node("comparison");
+    const comparisonSignature = JSON.stringify([month, months, showSolar, configured.grid_export]);
+    if (comparisonSignature !== this._comparisonSignature) {
+      this._comparisonSignature = comparisonSignature;
+      table.replaceChildren();
+      renderComparison(table, month, months, showSolar, configured.grid_export);
+    }
+  }
+
+  _updatePayback(attrs, dashboard, lifetime) {
+    const node = (id) => this.shadowRoot.getElementById(id);
+    const show = (id, value) => { node(id).textContent = value; };
+    const plan = attrs.investment ?? {};
+    const estimate = node("include-missing").checked;
+    const result = estimatePayback(plan, dashboard, lifetime, estimate, node("daily-assumption").valueAsNumber);
+    const format = (value) => Number.isFinite(value) ? money.format(value) : "—";
+    const day = (date) => displayDate(date && date + "T12:00Z", { dateStyle: "long" }, "UTC");
+    node("investment-settings").href = attrs.settings_url ?? "/config/integrations";
+    show("investment-description", result ? `Startdatum accu: ${day(plan.date)}` :
+      "Vul de aanschafkosten en startdatum in bij de opties van de integratie.");
+    show("purchase-cost", plan.cost > 0 ? format(plan.cost) : "—");
+    show("purchase-known", format(result?.known));
+    show("purchase-history", Number.isFinite(result?.historicalEstimate)
+      ? `${format(result.historicalEstimate)} · ${result.missingDays} dagen` : "—");
+    show("purchase-remaining", format(result?.remaining));
+    show("purchase-date", result?.remaining === 0 ? "Terugverdiend in dit overzicht" : day(result?.projectedDate));
+    let summary = "";
+    if (result) {
+      summary = result.dailyRate === null ? "Nog onvoldoende meetdagen om een daggemiddelde te bepalen." :
+        `Aangenomen dagresultaat: ${format(result.dailyRate)}. `;
+      if (estimate && result.missingDays === null) summary += " De oudste historie is onvolledig.";
+      if (estimate && result.missingDays === 0) summary += " Er zijn geen ontbrekende dagen die veilig geschat kunnen worden.";
+      if (result.dailyRate !== null && result.dailyRate <= 0 && result.remaining > 0) {
+        summary += " Bij dit dagresultaat wordt de accu naar verwachting niet terugverdiend.";
+      }
+    }
+    show("investment-summary", summary);
+  }
+
   _renderChart(period, series, showSolar, timeZone) {
     const node = (id) => this.shadowRoot.getElementById(id);
     const signature = JSON.stringify([period, series, showSolar, timeZone]);
