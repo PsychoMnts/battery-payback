@@ -1,0 +1,8 @@
+{
+  "config": {
+    "step": {"user": {"title": "Jackery Savings Analyser", "description": "Kies cumulatieve energiemeters en de Tibber-prijsentiteit."}, "init": {"title": "Meetconfiguratie"}},
+    "abort": {"already_configured": "Deze analyser is al ingesteld."},
+    "error": {}
+  },
+  "options": {"step": {"init": {"title": "Meetconfiguratie"}}}
+}

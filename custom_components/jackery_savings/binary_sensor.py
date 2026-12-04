@@ -1,0 +1,41 @@
+"""Data quality and input health indicators."""
+from homeassistant.components.binary_sensor import BinarySensorEntity
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.update_coordinator import CoordinatorEntity
+from .const import DOMAIN
+
+async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities) -> None:
+    async_add_entities([InputHealth(hass.data[DOMAIN][entry.entry_id], entry)])
+
+class InputHealth(CoordinatorEntity, BinarySensorEntity):
+    _attr_has_entity_name = True
+    _attr_name = "Meetdata compleet"
+    _unrecorded_attributes = frozenset({"dashboard_periods"})
+    def __init__(self, coordinator, entry):
+        super().__init__(coordinator)
+        self._entry_id = entry.entry_id
+        self._attr_unique_id = f"{entry.entry_id}_input_health"
+        self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, entry.entry_id)}, name="Jackery Savings Analyser", manufacturer="Community")
+    @property
+    def is_on(self):
+        return bool(self.coordinator.data and all(self.coordinator.data["inputs_available"].get(k) for k in ("battery_charge", "battery_discharge", "grid_import", "price")))
+    @property
+    def extra_state_attributes(self):
+        data = self.coordinator.data or {}
+        return {
+            "jackery_savings_entry": self._entry_id,
+            "jackery_savings_metric": "input_health",
+            "inputs_available": data.get("inputs_available", {}),
+            "inputs_configured": {
+                key: bool(self.coordinator.config.get(key))
+                for key in ("solar", "grid_export", "export_price")
+            },
+            "accounting_quality": data.get("data_quality"),
+            "current_price": data.get("current_price"),
+            "current_export_price": data.get("current_export_price"),
+            "dashboard_periods": data.get("dashboard_periods"),
+            "round_trip_efficiency": data.get("round_trip_efficiency"),
+            "last_measurement": data.get("last_updated"),
+        }
