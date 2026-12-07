@@ -6,6 +6,17 @@ from datetime import datetime, timedelta, timezone
 HOUR_FORMAT = "%Y-%m-%dT%H:00Z"
 
 
+def correct_zero_generation(totals: dict[str, float], *, solar_configured: bool) -> None:
+    """Remove legacy solar credits for totals with zero recorded generation."""
+    if totals.get("solar_generation_kwh") != 0:
+        return
+    if solar_configured and "battery_charge_cost" in totals:
+        totals["battery_charge_cost"] -= totals.get("solar_to_battery_value", 0.0)
+    for metric in ("solar_direct_kwh", "solar_export_value", "solar_to_battery_value", "solar_savings"):
+        if metric in totals:
+            totals[metric] = 0.0
+
+
 class PeriodTotals:
     """Keep compact summaries alongside the existing lifetime totals."""
 
@@ -15,10 +26,12 @@ class PeriodTotals:
             "hour": {}, "day": {}, "month": {}, "year": {},
         }
 
-    def restore(self, saved: dict) -> None:
+    def restore(self, saved: dict, *, solar_configured: bool) -> None:
         self.started_at = saved.get("started_at")
         for period in self.buckets:
             self.buckets[period] = saved.get(period, {})
+            for totals in self.buckets[period].values():
+                correct_zero_generation(totals, solar_configured=solar_configured)
 
     def as_dict(self) -> dict:
         return {"started_at": self.started_at, **self.buckets}

@@ -62,8 +62,8 @@ const groups = [
       ["solar_savings", "Waarde zonnepanelen · schatting", "money", ["solar", "grid_export"]],
       ["solar_generation_kwh", "Opgewekt", "energy", ["solar"]],
       ["solar_direct_kwh", "Direct zelf gebruikt · schatting", "energy", ["solar", "grid_export"]],
-      ["solar_export_value", "Waarde van teruglevering · schatting", "money", ["grid_export"]],
-      ["solar_to_battery_value", "Waarde van zonnestroom naar accu", "money", ["pv_charge"]],
+      ["solar_export_value", "Waarde van teruglevering · schatting", "money", ["solar", "grid_export"]],
+      ["solar_to_battery_value", "Waarde van zonnestroom naar accu", "money", ["solar", "pv_charge"]],
     ],
   },
   {

@@ -17,7 +17,7 @@ from homeassistant.util import dt as dt_util
 
 from .analysis_data import BatteryActivity
 from .const import CONF_ENERGY_SUPPLIER, INTEGRATION_NAME, SCAN_INTERVAL
-from .periods import PeriodTotals
+from .periods import PeriodTotals, correct_zero_generation
 from .tariffs import DEFAULT_SUPPLIER, END_OF_SALDERING, SUPPLIER_PROFILES, VAT_FACTOR, ExportRate
 
 _LOGGER = logging.getLogger(__name__)
@@ -59,10 +59,12 @@ class JackerySavingsCoordinator(DataUpdateCoordinator[dict]):
         if not self._loaded:
             saved = await self.store.async_load()
             if saved:
+                solar_configured = bool(self.config.get("solar"))
                 self.totals.update(saved.get("totals", {}))
+                correct_zero_generation(self.totals, solar_configured=solar_configured)
                 self.previous = saved.get("previous", {})
                 self.previous_entities = saved.get("previous_entities", {})
-                self.periods.restore(saved.get("periods", {}))
+                self.periods.restore(saved.get("periods", {}), solar_configured=solar_configured)
                 self.activity.restore(saved.get("activity", {}))
             self._loaded = True
         now = dt_util.now()
@@ -119,16 +121,19 @@ class JackerySavingsCoordinator(DataUpdateCoordinator[dict]):
         battery_export = deltas.get("battery_export", 0.0)
         solar = deltas.get("solar", 0.0)
         export = deltas.get("grid_export", 0.0)
-        solar_export = max(0.0, export - battery_export)
-        # Subtract measured direct PV charging, which does not reach the home.
-        direct_solar = max(0.0, solar - solar_export - pv_charge)
+        # Allocate measured generation to PV charging before estimating solar export.
+        solar_to_battery = min(solar, pv_charge)
+        remaining_solar = solar - solar_to_battery
+        solar_export = min(remaining_solar, max(0.0, export - battery_export))
+        direct_solar = remaining_solar - solar_export
         monetary_export_rate = rate.value if rate.value is not None else 0.0
         export_value = solar_export * monetary_export_rate
-        pv_transfer_value = pv_charge * monetary_export_rate
+        pv_transfer_value = solar_to_battery * monetary_export_rate
+        battery_pv_cost = pv_transfer_value if keys["solar"] else pv_charge * monetary_export_rate
         increments = {
             "battery_charge_kwh": grid_charge + pv_charge,
             "battery_discharge_kwh": home_discharge + battery_export,
-            "battery_charge_cost": grid_charge * price + pv_transfer_value,
+            "battery_charge_cost": grid_charge * price + battery_pv_cost,
             "battery_discharge_value": home_discharge * price + battery_export * monetary_export_rate,
             "unpriced_export_kwh": export if rate.value is None else 0.0,
             "grid_import_kwh": deltas.get("grid_import", 0.0),

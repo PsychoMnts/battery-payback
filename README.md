@@ -60,7 +60,7 @@ De analyser controleert elke vijf minuten de verschillen tussen opeenvolgende me
 ## Uitkomsten
 
 - Accu netto: geschatte waarde van ontladen energie minus geschatte laadkosten per interval. Als zonne-laadenergie en netontlading afzonderlijk zijn gekoppeld, gebruikt de berekening daarvoor de terugleverprijs. Slimme sturing en het tegenfeitelijke jaarresultaat vragen nog aanvullende gegevens.
-- Zonnepanelen: geschatte directe zonne-energie (opwek min zonne-export min gemeten directe zonne-lading per interval, begrensd op nul) tegen de inkoopprijs plus teruglevering tegen de ingestelde of afgeleide terugleverprijs. Apart gemeten zonnestroom naar de accu krijgt bij zonnepanelen dezelfde terugleverwaarde die bij de accu als gemiste opbrengst wordt geboekt. Daardoor valt die interne overdracht weg in de dagscore. Dit wordt op het moment van de vijfminutenmeting geboekt.
+- Zonnepanelen: de gemeten opwek per interval wordt eerst toegerekend aan gemeten zonnestroom naar de accu en daarna aan teruglevering na aftrek van gemeten accu-export. De resterende opwek telt als direct eigen verbruik tegen de inkoopprijs. Zonne-export en zonnestroom naar de accu krijgen de ingestelde of afgeleide terugleverprijs. De waarde van zonnestroom naar de accu telt ook als laadkosten, zodat die interne overdracht wegvalt in de dagscore. Bij 0 kWh gemeten opwek is de geschatte zonnepaneelwaarde € 0,00.
 - Accuverlies (model): ontlaadenergie gedeeld door ingesteld rendement minus ontlaadenergie.
 - Laad-ontlaadverschil: gemeten tellerdelta laden minus ontladen. Dit is **geen** zuiver conversieverlies: verandering in state of charge (SOC), meetgrenzen, laadbron en meetonnauwkeurigheid zitten hierin.
 - Gemeten netafname, teruglevering en opwek geven aparte energietotalen.
