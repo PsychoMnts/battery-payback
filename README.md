@@ -92,6 +92,6 @@ Werk een bestaande Jackery Savings Analyser-installatie bij via Marketplace of H
 3. Ga naar **Instellingen → Apparaten & diensten → Integratie toevoegen** en zoek op **Battery Payback**. Kies je energiesensoren en Tibber-prijsentiteit.
 4. Open **Battery Payback** in de zijbalk. Zie [Dashboard openen](#dashboard-openen) als je het paneel niet ziet.
 
-Handmatig installeren kan ook. Download de broncode bij de [release](https://github.com/PsychoMnts/battery-payback/releases/tag/v0.5.1), kopieer de volledige map `custom_components/jackery_savings` naar `<config>/custom_components/jackery_savings` en herstart Home Assistant. Volg daarna stap 3.
+Handmatig installeren kan ook. Download de broncode bij de [release](https://github.com/PsychoMnts/battery-payback/releases/latest), kopieer de volledige map `custom_components/jackery_savings` naar `<config>/custom_components/jackery_savings` en herstart Home Assistant. Volg daarna stap 3.
 
 De integratie is nog niet gevalideerd tegen een draaiende Home Assistant-installatie.

@@ -137,18 +137,30 @@ class JackerySavingsPanel extends HTMLElement {
         .day-score strong { font-size: clamp(1.15rem, 3vw, 1.65rem); text-align: start; }
         .day-score p { margin-block-start: 5px; }
         .stack > section { margin-block-end: 16px; }
-        .table-wrap, .activity-wrap { overflow-x: auto; }
+        .table-wrap { overflow-x: auto; }
         table { border-collapse: collapse; width: 100%; font-size: .9rem; }
         th, td { padding: 10px 12px; border-block-start: 1px solid var(--divider-color); text-align: end; white-space: nowrap; }
         th:first-child { text-align: start; }
-        canvas { display: block; width: 100%; min-width: 660px; height: auto; }
-        canvas:focus-visible { outline: 2px solid var(--primary-color); outline-offset: -2px; }
+        #activity { display: block; width: 100%; height: 305px; }
+        #activity:focus-visible { outline: 2px solid var(--primary-color); outline-offset: -2px; }
+        #activity-day {
+          color: inherit; background: var(--secondary-background-color, var(--card-background-color));
+          border: 1px solid var(--divider-color); border-radius: 6px; font: inherit; padding: 3px 6px;
+        }
         .activity-legend { padding-inline: 16px; }
-        .activity-legend span:nth-child(1) { --series-color: #3869b3; }
-        .activity-legend span:nth-child(2) { --series-color: #b46509; }
-        .activity-legend span:nth-child(3) { --series-color: #168264; }
-        .activity-legend span:nth-child(4) { --series-color: #8252af; }
-        .activity-legend span:nth-child(5) { --series-color: #8c99a5; }
+        [aria-labelledby="activity-title"] {
+          --activity-grid: #497ec7;
+          --activity-solar: #bf721c;
+          --activity-output: #209979;
+          --activity-mixed: #9964c6;
+          --activity-idle: #8c99a5;
+          --activity-price: #c87328;
+        }
+        .activity-legend span:nth-child(1) { --series-color: var(--activity-grid); }
+        .activity-legend span:nth-child(2) { --series-color: var(--activity-solar); }
+        .activity-legend span:nth-child(3) { --series-color: var(--activity-output); }
+        .activity-legend span:nth-child(4) { --series-color: var(--activity-mixed); }
+        .activity-legend span:nth-child(5) { --series-color: var(--activity-idle); }
         .planning { padding: 0 16px 16px; display: grid; gap: 12px; }
         .planning input[type="number"] {
           display: block; margin-block-start: 4px; padding: 7px;
@@ -300,10 +312,8 @@ class JackerySavingsPanel extends HTMLElement {
               <span>Laden uit net/AC</span><span>Laden uit PV</span><span>Ontladen</span>
               <span>Gemengd</span><span>Stilstand</span>
             </div>
-            <div class="activity-wrap">
-              <canvas id="activity" width="1056" height="305" tabindex="0"
-                aria-label="Tijdlijn. Gebruik de pijltjestoetsen om een meetinterval te bekijken."></canvas>
-            </div>
+            <canvas id="activity" hidden tabindex="0" aria-describedby="activity-detail"
+              aria-label="Tijdlijn. Gebruik de pijltjestoetsen om een meetinterval te bekijken."></canvas>
             <p class="note" id="activity-detail"></p>
             <div class="info"><span>SOC bij eerste en laatste meting</span><strong id="day-soc">—</strong></div>
             <p class="note">De oranje lijn is het inkooptarief. Balken boven nul tonen ontladen, balken onder nul tonen laden. Selecteer een meetinterval voor cijfers per bron. Onderbrekingen blijven leeg of grijs.</p>
@@ -427,6 +437,15 @@ class JackerySavingsPanel extends HTMLElement {
     });
     this.shadowRoot.getElementById("include-missing").addEventListener("change", () => this._update());
     this.shadowRoot.getElementById("daily-assumption").addEventListener("input", () => this._update());
+    this._activityResize = new ResizeObserver(() => this._drawActivity?.());
+  }
+
+  connectedCallback() {
+    this._activityResize.observe(this.shadowRoot.getElementById("activity"));
+  }
+
+  disconnectedCallback() {
+    this._activityResize.disconnect();
   }
 
   set hass(hass) {
@@ -632,8 +651,11 @@ class JackerySavingsPanel extends HTMLElement {
     const signature = JSON.stringify([points, configured.pv_charge, timeZone]);
     if (signature !== this._activitySignature) {
       this._activitySignature = signature;
-      renderActivity(node("activity"), node("activity-detail"), points, configured, timeZone);
+      this._drawActivity = renderActivity(node("activity"), node("activity-detail"), points, configured, timeZone);
+    } else if (this._activityThemes !== this._hass.themes) {
+      requestAnimationFrame(() => this._drawActivity?.());
     }
+    this._activityThemes = this._hass.themes;
     this._showSoc(node("day-soc"), attrs.soc_boundaries?.day?.[day], timeZone);
     const table = node("comparison");
     const comparisonSignature = JSON.stringify([month, months, showSolar, configured.grid_export]);

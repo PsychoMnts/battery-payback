@@ -129,104 +129,151 @@ function sampleState(sample, sources) {
 }
 
 const activity = {
-  grid: ["Laden uit net/AC", "#3869b3"],
-  solar: ["Laden uit PV", "#b46509"],
-  both: ["Laden uit net en PV", "#8252af"],
-  unknown: ["Laden · PV-bron niet apart gemeten", "#3869b3"],
-  output: ["Ontladen", "#168264"],
-  mixed: ["Laden en ontladen binnen hetzelfde meetinterval", "#8252af"],
-  idle: ["Geen laad- of ontlaadenergie gemeten", "#8c99a5"],
-  missing: ["Meetinterval ontbreekt", "#b8bec4"],
+  grid: ["Laden uit net/AC", "grid"],
+  solar: ["Laden uit PV", "solar"],
+  both: ["Laden uit net en PV", "mixed"],
+  unknown: ["Laden · PV-bron niet apart gemeten", "grid"],
+  output: ["Ontladen", "output"],
+  mixed: ["Laden en ontladen binnen hetzelfde meetinterval", "mixed"],
+  idle: ["Geen laad- of ontlaadenergie gemeten", "idle"],
+  missing: ["Meetinterval ontbreekt", null],
 };
 
+const sampleInterval = 5 * 60000;
+const maxInterval = 7.5 * 60000;
+
 export function renderActivity(canvas, detail, points, sources, timeZone) {
+  canvas.hidden = !points.length;
   if (!points.length) {
-    canvas.hidden = true;
     detail.textContent = "Geen tijdlijnmetingen voor deze dag.";
-    canvas.onpointermove = canvas.onkeydown = null;
+    canvas.onpointermove = canvas.onpointerdown = canvas.onkeydown = null;
     return;
   }
-  canvas.hidden = false;
-  let index = points.length - 1;
-  const css = getComputedStyle(canvas);
+
   const ctx = canvas.getContext("2d");
-  const width = canvas.width;
-  const pad = 110;
-  const right = width - 18;
-  const gridWidth = right - pad;
+  const times = points.map(sampleTime);
   const first = points[0][0];
   const midnight = Date.parse(first.slice(0, 10) + "T00:00:00" + first.slice(-6));
-  const start = Math.max(midnight, sampleTime(points[0]) - 5 * 60000);
-  const end = Math.max(sampleTime(points.at(-1)), start + 5 * 60000);
-  const x = (time) => pad + (time - start) / (end - start) * gridWidth;
-  const amount = ([, , grid, pv, home, exported]) => [(grid ?? 0) + (pv ?? 0), (home ?? 0) + (exported ?? 0)];
-  const rates = points.map(([, price]) => price);
+  const start = Math.max(midnight, times[0] - sampleInterval);
+  const end = Math.max(times.at(-1), start + sampleInterval);
+  const intervals = points.map((point, i) => {
+    const [, price, grid, pv, home, exported] = point;
+    const end = times[i];
+    const previous = times[i - 1] ?? start;
+    const contiguous = i > 0 && end - previous <= maxInterval;
+    return {
+      start: contiguous ? previous : Math.max(start, end - sampleInterval),
+      end, price, contiguous,
+      state: sampleState(point, sources),
+      charged: (grid ?? 0) + (pv ?? 0),
+      discharged: (home ?? 0) + (exported ?? 0),
+    };
+  });
+
+  const rates = intervals.map(({ price }) => price);
   const minPrice = Math.min(0, ...rates);
   const maxPrice = Math.max(0, ...rates);
-  const maxEnergy = Math.max(0.01, ...points.flatMap(amount));
+  const maxEnergy = Math.max(0.01, ...intervals.map(({ state, charged, discharged }) =>
+    state === "missing" ? 0 : Math.max(charged, discharged)));
   const priceY = (price) => 105 - (price - minPrice) / (maxPrice - minPrice || 1) * 67;
+  const energyZero = 180;
+  const energyHeight = 38;
+  const activityTop = 241;
+  const activityHeight = 22;
   const clock = new Intl.DateTimeFormat("nl-NL", { hour: "2-digit", minute: "2-digit", timeZone });
   const priceLabel = (value) => value.toLocaleString("nl-NL", { maximumFractionDigits: 3 });
+  const digits = (value) => Number.isFinite(value) ? `${energy.format(value)} kWh` : "—";
 
+  let index = points.length - 1;
+  let left;
+  let plotWidth = 0;
   const draw = () => {
-    ctx.clearRect(0, 0, width, canvas.height);
-    ctx.font = "16px system-ui";
-    ctx.fillStyle = css.color;
-    ctx.fillText("€/kWh", 10, 26);
-    ctx.fillText("kWh", 10, 136);
-    ctx.fillText("Activiteit", 10, 258);
-    ctx.font = "14px system-ui";
-    ctx.fillText(priceLabel(maxPrice), 10, 44);
-    ctx.fillText(priceLabel(minPrice), 10, 110);
-    ctx.fillText(`+${energy.format(maxEnergy)}`, 10, 154);
-    ctx.fillText(`−${energy.format(maxEnergy)}`, 10, 225);
+    const { width, height } = canvas.getBoundingClientRect();
+    if (!width || !height) return;
+    const css = getComputedStyle(canvas);
+    const scale = window.devicePixelRatio || 1;
+    const pixelWidth = Math.round(width * scale);
+    const pixelHeight = Math.round(height * scale);
+    if (canvas.width !== pixelWidth) canvas.width = pixelWidth;
+    if (canvas.height !== pixelHeight) canvas.height = pixelHeight;
+    ctx.setTransform(pixelWidth / width, 0, 0, pixelHeight / height, 0, 0);
+    ctx.clearRect(0, 0, width, height);
 
-    ctx.fillStyle = css.getPropertyValue("--divider-color").trim() || "#dce5eb";
-    for (const axis of [38, 105, priceY(0), 180]) ctx.fillRect(pad, axis, gridWidth, 1);
-    ctx.fillRect(pad, 242, gridWidth, 22);
-
-    points.forEach((point, i) => {
-      const px = x(sampleTime(point));
-      const prev = i > 0 ? sampleTime(points[i - 1]) : start;
-      const gap = sampleTime(point) - prev;
-      const width = Math.max(1, px - x(Math.max(prev, sampleTime(point) - 450000)));
-      const state = sampleState(point, sources);
-      ctx.fillStyle = activity[state][1];
-      ctx.fillRect(px - width, 242, width, 22);
-      if (state !== "missing") {
-        const [charged, discharged] = amount(point);
-        ctx.fillStyle = "#3869b3";
-        ctx.fillRect(px - width, 180, width, charged / maxEnergy * 35);
-        ctx.fillStyle = "#168264";
-        const height = discharged / maxEnergy * 35;
-        ctx.fillRect(px - width, 180 - height, width, height);
-      }
-      ctx.strokeStyle = "#a95611";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      if (i > 0 && gap <= 450000) ctx.moveTo(x(prev), priceY(points[i - 1][1]));
-      else ctx.moveTo(px - width, priceY(point[1]));
-      ctx.lineTo(px, priceY(point[1]));
-      ctx.stroke();
-    });
+    left = width < 500 ? 76 : 110;
+    const right = width - 18;
+    plotWidth = right - left;
+    if (plotWidth <= 0) return;
+    const x = (time) => left + (time - start) / (end - start) * plotWidth;
+    const seriesColor = (series) => css.getPropertyValue(`--activity-${series}`).trim();
+    const gridColor = seriesColor("grid");
+    const outputColor = seriesColor("output");
 
     ctx.fillStyle = css.color;
-    const steps = 6;
-    for (let step = 0; step <= steps; step++) {
-      const t = start + (end - start) * step / steps;
-      ctx.fillText(clock.format(t), Math.min(right - 40, x(t)), 293);
+    ctx.globalAlpha = 0.18;
+    for (const axis of new Set([priceY(maxPrice), priceY(minPrice), priceY(0), energyZero])) {
+      ctx.fillRect(left, Math.round(axis), plotWidth, 1);
     }
-    const selected = points[index];
-    const px = x(sampleTime(selected));
-    ctx.globalAlpha = 0.65;
-    ctx.fillRect(px, 28, 2, 236);
+    ctx.globalAlpha = 0.08;
+    ctx.fillRect(left, activityTop, plotWidth, activityHeight);
     ctx.globalAlpha = 1;
 
-    const [, price, grid, pv, home, exported, soc] = selected;
-    const digits = (value) => Number.isFinite(value) ? `${energy.format(value)} kWh` : "—";
+    for (const interval of intervals) {
+      // Snap shared edges to device pixels so adjacent intervals meet without seams.
+      const from = Math.round(x(interval.start) * scale) / scale;
+      const to = Math.round(x(interval.end) * scale) / scale;
+      const barWidth = to - from;
+      const color = activity[interval.state][1];
+      ctx.fillStyle = color ? seriesColor(color) : css.color;
+      ctx.globalAlpha = color ? 1 : 0.26;
+      ctx.fillRect(from, activityTop, barWidth, activityHeight);
+      ctx.globalAlpha = 1;
+      if (interval.state === "missing") continue;
+      ctx.fillStyle = gridColor;
+      ctx.fillRect(from, energyZero, barWidth, interval.charged / maxEnergy * energyHeight);
+      ctx.fillStyle = outputColor;
+      const dischargeHeight = interval.discharged / maxEnergy * energyHeight;
+      ctx.fillRect(from, energyZero - dischargeHeight, barWidth, dischargeHeight);
+    }
+
+    ctx.strokeStyle = seriesColor("price");
+    ctx.lineWidth = 2;
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    for (const { start, end, price, contiguous } of intervals) {
+      const y = priceY(price);
+      if (!contiguous) ctx.moveTo(x(start), y);
+      ctx.lineTo(x(end), y);
+    }
+    ctx.stroke();
+
+    ctx.fillStyle = css.color;
+    ctx.font = "16px system-ui";
+    ctx.textBaseline = "alphabetic";
+    ctx.textAlign = "left";
+    ctx.fillText("€/kWh", 10, 26);
+    ctx.fillText("kWh", 10, 132);
+    ctx.fillText("Activiteit", 10, 258);
+    ctx.font = "14px system-ui";
+    if (maxPrice !== minPrice) ctx.fillText(priceLabel(maxPrice), 10, 43);
+    ctx.fillText(priceLabel(minPrice), 10, 110);
+    ctx.fillText(`+${energy.format(maxEnergy)}`, 10, energyZero - energyHeight + 5);
+    ctx.fillText(`−${energy.format(maxEnergy)}`, 10, energyZero + energyHeight + 5);
+
+    const steps = width < 500 ? 3 : 6;
+    for (let step = 0; step <= steps; step++) {
+      const t = start + (end - start) * step / steps;
+      ctx.textAlign = step === 0 ? "left" : step === steps ? "right" : "center";
+      ctx.fillText(clock.format(t), x(t), 293);
+    }
+
+    ctx.globalAlpha = 0.65;
+    ctx.fillRect(x(times[index]) - 0.5, 28, 1, activityTop + activityHeight - 28);
+    ctx.globalAlpha = 1;
+
+    const [, price, grid, pv, home, exported, soc] = points[index];
     const text = [
-      clock.format(sampleTime(selected)),
-      activity[sampleState(selected, sources)][0],
+      clock.format(times[index]),
+      activity[intervals[index].state][0],
       `Tarief ${priceLabel(price)} €/kWh`,
       `Net/AC ${digits(grid)}`,
       `PV ${digits(pv)}`,
@@ -237,14 +284,17 @@ export function renderActivity(canvas, detail, points, sources, timeZone) {
     detail.textContent = text.join(" · ");
   };
 
-  canvas.onpointermove = (event) => {
-    const rect = canvas.getBoundingClientRect();
-    const position = (event.clientX - rect.left) * width / rect.width;
-    const time = start + (end - start) * (position - pad) / gridWidth;
-    const next = points.findIndex((point) => sampleTime(point) >= time);
-    index = next === -1 ? points.length - 1 : next;
+  const selectAtPointer = (event) => {
+    if (plotWidth <= 0) return;
+    const position = event.clientX - canvas.getBoundingClientRect().left;
+    const time = start + (end - start) * (position - left) / plotWidth;
+    const next = times.findIndex((stamp) => stamp >= time);
+    const selected = next === -1 ? points.length - 1 : next;
+    if (selected === index) return;
+    index = selected;
     draw();
   };
+  canvas.onpointermove = canvas.onpointerdown = selectAtPointer;
   canvas.onkeydown = (event) => {
     const shift = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
     if (!shift) return;
@@ -253,4 +303,5 @@ export function renderActivity(canvas, detail, points, sources, timeZone) {
     draw();
   };
   draw();
+  return draw;
 }
