@@ -2,7 +2,7 @@
   "config": {
     "step": {
       "user": {
-        "title": "Jackery Savings Analyser",
+        "title": "Battery Payback",
         "description": "Select cumulative energy meters in Wh or kWh and one Tibber price sensor.",
         "data": {
           "battery_charge": "Battery charging from grid / AC",
@@ -48,7 +48,7 @@
   "options": {
     "step": {
       "init": {
-        "title": "Jackery Savings Analyser",
+        "title": "Battery Payback",
         "description": "Select cumulative energy meters in Wh or kWh and one Tibber price sensor.",
         "data": {
           "battery_charge": "Battery charging from grid / AC",

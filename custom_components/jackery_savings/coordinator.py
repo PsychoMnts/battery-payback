@@ -16,7 +16,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from homeassistant.util import dt as dt_util
 
 from .analysis_data import BatteryActivity
-from .const import SCAN_INTERVAL
+from .const import INTEGRATION_NAME, SCAN_INTERVAL
 from .periods import PeriodTotals
 from .tariffs import (
     DEFAULT_PURCHASE_FEE, DEFAULT_SALE_FEE_2026, ENERGY_TAX_2026, ENERGY_TAX_2027,
@@ -30,7 +30,7 @@ class JackerySavingsCoordinator(DataUpdateCoordinator[dict]):
     """Collect sensor deltas and accumulate transparent estimates."""
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
-        super().__init__(hass, _LOGGER, name="Jackery Savings Analyser", update_interval=SCAN_INTERVAL)
+        super().__init__(hass, _LOGGER, name=INTEGRATION_NAME, update_interval=SCAN_INTERVAL)
         self.entry = entry
         self.config = {**entry.data, **entry.options}
         self.store = Store(hass, 1, f"{entry.entry_id}_accounting")

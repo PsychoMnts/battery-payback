@@ -223,9 +223,9 @@ class JackerySavingsPanel extends HTMLElement {
         .note { padding: 12px 16px; color: var(--secondary-text-color); font-size: .9rem; }
         .note[hidden] { display: none; }
       </style>
-      <header><ha-menu-button></ha-menu-button><h1>Jackery Analyser</h1></header>
+      <header><ha-menu-button></ha-menu-button><h1>Battery Payback</h1></header>
       <main>
-        <nav class="tabs" aria-label="Jackery dashboard">
+        <nav class="tabs" aria-label="Battery Payback">
           ${Object.entries(tabs).map(([key, label]) => `<button type="button" data-tab="${key}" aria-pressed="${key === this._tab}">${label}</button>`).join("")}
         </nav>
         <div id="view-overview">

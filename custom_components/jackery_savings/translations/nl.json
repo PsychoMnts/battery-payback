@@ -2,7 +2,7 @@
   "config": {
     "step": {
       "user": {
-        "title": "Jackery Savings Analyser",
+        "title": "Battery Payback",
         "description": "Kies oplopende energietellers in Wh of kWh en één Tibber-prijssensor.",
         "data": {
           "battery_charge": "Accu laden uit net / AC",
@@ -48,7 +48,7 @@
   "options": {
     "step": {
       "init": {
-        "title": "Jackery Savings Analyser",
+        "title": "Battery Payback",
         "description": "Kies oplopende energietellers in Wh of kWh en één Tibber-prijssensor.",
         "data": {
           "battery_charge": "Accu laden uit net / AC",

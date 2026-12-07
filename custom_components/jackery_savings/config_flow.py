@@ -1,4 +1,4 @@
-"""Configuration flow for Jackery Savings Analyser."""
+"""Configuration flow for Battery Payback."""
 from __future__ import annotations
 
 import voluptuous as vol
@@ -9,7 +9,7 @@ from .const import (
     CONF_BATTERY_CHARGE, CONF_BATTERY_DISCHARGE, CONF_BATTERY_EXPORT,
     CONF_ENERGY_TAX, CONF_EXPORT_PRICE, CONF_GRID_EXPORT, CONF_GRID_IMPORT,
     CONF_PRICE, CONF_PURCHASE_FEE, CONF_PV_CHARGE, CONF_ROUND_TRIP_EFFICIENCY,
-    CONF_SALE_FEE, CONF_SOLAR, DOMAIN,
+    CONF_SALE_FEE, CONF_SOLAR, DOMAIN, INTEGRATION_NAME,
 )
 from .tariffs import DEFAULT_PURCHASE_FEE, DEFAULT_SALE_FEE_2026, ENERGY_TAX_2027
 
@@ -73,7 +73,7 @@ class JackerySavingsConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         if user_input is not None and _distinct_meters(user_input):
             await self.async_set_unique_id("jackery_savings")
             self._abort_if_unique_id_configured()
-            return self.async_create_entry(title="Jackery Savings Analyser", data=user_input)
+            return self.async_create_entry(title=INTEGRATION_NAME, data=user_input)
         return self.async_show_form(
             step_id="user", data_schema=_schema(user_input),
             errors={"base": "duplicate_meter"} if user_input is not None else None,

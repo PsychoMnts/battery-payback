@@ -6,6 +6,8 @@ from homeassistant.components import panel_custom
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.core import HomeAssistant
 
+from .const import INTEGRATION_NAME
+
 PANEL_PATH = "jackery-savings"
 MODULE_URL = "/jackery_savings_assets/dashboard.js"
 
@@ -29,7 +31,7 @@ async def async_register_dashboard(hass: HomeAssistant, entry_id: str) -> None:
         hass,
         frontend_url_path=PANEL_PATH,
         webcomponent_name="jackery-savings-panel",
-        sidebar_title="Jackery Analyser",
+        sidebar_title=INTEGRATION_NAME,
         sidebar_icon="mdi:battery-charging",
         module_url=MODULE_URL,
         config={"entry_id": entry_id},

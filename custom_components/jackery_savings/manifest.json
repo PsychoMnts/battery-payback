@@ -1,6 +1,6 @@
 {
   "domain": "jackery_savings",
-  "name": "Jackery Savings Analyser",
+  "name": "Battery Payback",
   "codeowners": [
     "@PsychoMnts"
   ],
@@ -10,9 +10,9 @@
     "http",
     "panel_custom"
   ],
-  "documentation": "https://github.com/PsychoMnts/jackery-analyser",
+  "documentation": "https://github.com/PsychoMnts/battery-payback",
   "iot_class": "local_polling",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "requirements": [],
-  "issue_tracker": "https://github.com/PsychoMnts/jackery-analyser/issues"
+  "issue_tracker": "https://github.com/PsychoMnts/battery-payback/issues"
 }

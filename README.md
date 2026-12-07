@@ -1,14 +1,14 @@
-# Jackery Savings Analyser voor Home Assistant
+# Battery Payback voor Home Assistant
 
-<img src="docs/images/jackery-analyser-logo.svg" alt="Logo van Jackery Analyser, een batterij met een stijgende meetlijn" width="104">
+<img src="docs/images/battery-payback-logo.svg" alt="Logo van Battery Payback, een batterij met een stijgende meetlijn" width="104">
 
-Custom integration die **alleen meet en analyseert**. De integratie stuurt de Jackery niet aan en wijzigt geen automation.
+Battery Payback volgt hoeveel je thuisaccu netto oplevert en wanneer je de aanschaf- en installatiekosten naar verwachting terugverdient. De integratie gebruikt de energie- en prijssensoren die je in Home Assistant kiest.
 
 ## Dashboard
 
 ![Overzicht met dagscore, maandnavigatie en besparingen per bron](docs/images/jackery-dashboard-overzicht-v0.5.png)
 
-*Voorbeeldgegevens. Het overzicht opent op de huidige maand. Blader met **Vorige maand** en **Volgende maand** door maanden met opgeslagen metingen.*
+*Voorbeeldgegevens uit versie 0.5.0, toen het dashboard nog Jackery Analyser heette. Het overzicht opent op de huidige maand. Blader met **Vorige maand** en **Volgende maand** door maanden met opgeslagen metingen.*
 
 - **Overzicht** toont de dagscore voor vandaag en de bijdrage van accu en zonnepanelen. Kies **Dag**, **Maand**, **Jaar** of **Sinds begin meting**. De kaarten tonen ook het eerste en laatste gemeten SOC binnen de gekozen periode.
 - **Analyse** combineert de laad- en ontlaadtijdlijn met het inkooptarief. Kies een meetdag en selecteer een punt met je muis of de pijltjestoetsen. De tabel vergelijkt de gekozen maand met de vorige maand en dezelfde maand een jaar eerder, in euro’s en kWh.
@@ -20,7 +20,7 @@ Custom integration die **alleen meet en analyseert**. De integratie stuurt de Ja
 
 ### Meetgegevens en schattingen
 
-Voor SOC kies je optioneel een batterijpercentage uit je Jackery-integratie. Het dashboard toont de eerste en laatste beschikbare meting binnen de periode. Verschilt het laadniveau, dan kan ontladen kWh gedeeld door geladen kWh een vertekend rendement geven. Zonder afzonderlijke PV-laadmeter blijft de bronverdeling bij AC-laden onzeker.
+Voor SOC kies je optioneel een batterijpercentage uit je accu-integratie. Het dashboard toont de eerste en laatste beschikbare meting binnen de periode. Verschilt het laadniveau, dan kan ontladen kWh gedeeld door geladen kWh een vertekend rendement geven. Zonder afzonderlijke PV-laadmeter blijft de bronverdeling bij AC-laden onzeker.
 
 De tijdlijn bewaart circa 50 uur aan nieuwe waarnemingen. Maandtotalen blijven maximaal 36 maanden beschikbaar. Daggrafieken voor eerdere maanden kunnen alleen dagen tonen die nog in het archief zitten. Een ontbrekende periode verschijnt als streepje in de vergelijking.
 
@@ -29,24 +29,24 @@ De terugverdientijd gebruikt alleen accubesparing. De prognose gebruikt het gemi
 ### Dashboard openen
 
 1. Installeer de repository via Marketplace of HACS en herstart Home Assistant als daarom wordt gevraagd.
-2. Ga naar **Instellingen → Apparaten & diensten → Integratie toevoegen**. Kies **Jackery Savings Analyser**, selecteer je sensoren en rond de configuratie af. Alleen het installeren van de repository voltooit deze stap nog niet.
-3. Open **Jackery Analyser** in de linkerzijbalk. Je kunt ook rechtstreeks naar `/jackery-savings` op je eigen Home Assistant-adres gaan.
+2. Ga naar **Instellingen → Apparaten & diensten → Integratie toevoegen**. Kies **Battery Payback**, selecteer je sensoren en rond de configuratie af. Alleen het installeren van de repository voltooit deze stap nog niet.
+3. Open **Battery Payback** in de linkerzijbalk. Je kunt ook rechtstreeks naar `/jackery-savings` op je eigen Home Assistant-adres gaan.
 
 Het dashboard wordt als eigen paneel meegeleverd. Je hoeft geen Lovelace-dashboard, kaart of YAML toe te voegen. Staat het paneel na het instellen niet in de zijbalk? Herlaad de pagina en probeer het directe pad. Opent ook dat niet, controleer dan bij **Apparaten & diensten** of de integratie geladen is. Kijk bij een fout in **Instellingen → Systeem → Logboeken** en zoek op `jackery_savings`.
 
 ## Sensoren kiezen
 
-Voeg **Jackery Savings Analyser** toe in **Instellingen → Apparaten & diensten**. Gebruik voor energiestromen oplopende tellers in Wh of kWh. Gebruik bij een sensor in W een [Home Assistant-integratiehelper](https://www.home-assistant.io/docs/energy/faq/#using-a-power-sensor-or-a-flow-rate-sensor) om er een energieteller van te maken.
+Voeg **Battery Payback** toe in **Instellingen → Apparaten & diensten**. Gebruik voor energiestromen oplopende tellers in Wh of kWh. Gebruik bij een sensor in W een [Home Assistant-integratiehelper](https://www.home-assistant.io/docs/energy/faq/#using-a-power-sensor-or-a-flow-rate-sensor) om er een energieteller van te maken.
 
 | Veld | Sensor |
 | --- | --- |
 | Tibber stroomprijs | **Electricity price** van de officiële Tibber-integratie, in EUR/kWh inclusief belastingen. |
 | Netafname | Tibber Pulse **Last meter consumption**. |
 | Teruglevering | Tibber Pulse **Last meter production**. |
-| Zonne-opwek | De totale energieteller van je omvormer of Jackery. Gebruik het totaal van jouw PV-installatie, zonder dezelfde opwek dubbel mee te tellen. |
-| Accu laden uit net / AC | De Jackery-teller voor laden via de gebruikte AC-aansluiting. |
-| Accu ontladen naar woning / AC | De Jackery-teller voor ontladen naar de AC-uitgang of huis. |
-| Zonnepanelen naar accu | Optioneel. Voeg de aparte teller toe als je zonnepanelen rechtstreeks op de Jackery zijn aangesloten. |
+| Zonne-opwek | De totale energieteller van je omvormer of accu. Gebruik het totaal van jouw PV-installatie, zonder dezelfde opwek dubbel mee te tellen. |
+| Accu laden uit net / AC | De accuteller voor laden via de gebruikte AC-aansluiting. |
+| Accu ontladen naar woning / AC | De accuteller voor ontladen naar de AC-uitgang of huis. |
+| Zonnepanelen naar accu | Optioneel. Voeg de aparte teller toe als je zonnepanelen rechtstreeks op de accu zijn aangesloten. |
 | Accu naar net | Optioneel. Gebruik de aparte Jackery-teller voor export uit de accu als deze stroom ook op de Pulse-teruglevermeter terechtkomt. |
 | Eigen netto terugleverprijs | Optioneel. Laat leeg bij één Tibber-prijssensor. |
 | Acculaadniveau (SOC) | Optioneel. Kies het laadpercentage van je accu, bijvoorbeeld **Average SOC**. |
@@ -80,15 +80,17 @@ Eerder opgeslagen bedragen worden niet opnieuw berekend. De nieuwe tariefregels 
 
 Om werkelijk batterijrendement en bron-toerekening vast te stellen, zijn aparte betrouwbare kWh-meters nodig voor acculaden uit net, laden uit PV, ontladen naar woning/net en liefst SOC aan begin/einde van de meetperiode. Om per kwartier te rekenen zijn kwartierdata nodig; met alleen lifetime totalen kan de integratie prijs en energie niet achteraf exact koppelen. De startversie toont die uitkomsten daarom als schattingen.
 
-De automatische check in deze versie controleert of de vereiste meetinput beschikbaar is. Zij leest geen automation YAML of trace en beoordeelt dus nog niet of een automation efficiënt is ingericht. Voor die functie is eerst nodig om te bepalen welke automation(s) bij de Jackery horen en welke acties/voorwaarden ze gebruiken. Er wordt nooit een automation aangepast.
+De automatische check in deze versie controleert of de vereiste meetinput beschikbaar is. Zij leest geen automation YAML of trace en beoordeelt dus nog niet of een automation efficiënt is ingericht. Voor die functie is eerst nodig om te bepalen welke automation(s) bij de accu horen en welke acties/voorwaarden ze gebruiken. Er wordt nooit een automation aangepast.
 
 ## Installatie
 
-1. Open [Jackery Savings Analyser in Home Assistant](https://my.home-assistant.io/redirect/hacs_repository/?owner=PsychoMnts&repository=jackery-analyser&category=integration). Hiermee open je de repository in Marketplace (Home Assistant 2026.11 en nieuwer) of HACS.
-2. Installeer versie **0.5.0**. Herstart Home Assistant als daarom wordt gevraagd.
-3. Ga naar **Instellingen → Apparaten & diensten → Integratie toevoegen** en zoek op **Jackery Savings Analyser**. Kies je energiesensoren en Tibber-prijsentiteit.
-4. Open **Jackery Analyser** in de zijbalk. Zie [Dashboard openen](#dashboard-openen) als je het paneel niet ziet.
+Werk een bestaande Jackery Savings Analyser-installatie bij via Marketplace of HACS. Battery Payback gebruikt dezelfde integratie, sensoren en meetgeschiedenis.
 
-Handmatig installeren kan ook. Download de broncode bij de [release](https://github.com/PsychoMnts/jackery-analyser/releases/tag/v0.5.0), kopieer de volledige map `custom_components/jackery_savings` naar `<config>/custom_components/jackery_savings` en herstart Home Assistant. Volg daarna stap 3.
+1. Open [Battery Payback in Home Assistant](https://my.home-assistant.io/redirect/hacs_repository/?owner=PsychoMnts&repository=battery-payback&category=integration). Hiermee open je de repository in Marketplace (Home Assistant 2026.11 en nieuwer) of HACS.
+2. Installeer versie **0.5.1**. Herstart Home Assistant als daarom wordt gevraagd.
+3. Ga naar **Instellingen → Apparaten & diensten → Integratie toevoegen** en zoek op **Battery Payback**. Kies je energiesensoren en Tibber-prijsentiteit.
+4. Open **Battery Payback** in de zijbalk. Zie [Dashboard openen](#dashboard-openen) als je het paneel niet ziet.
+
+Handmatig installeren kan ook. Download de broncode bij de [release](https://github.com/PsychoMnts/battery-payback/releases/tag/v0.5.1), kopieer de volledige map `custom_components/jackery_savings` naar `<config>/custom_components/jackery_savings` en herstart Home Assistant. Volg daarna stap 3.
 
 De integratie is nog niet gevalideerd tegen een draaiende Home Assistant-installatie.

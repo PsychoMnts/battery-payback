@@ -1,4 +1,4 @@
-"""Jackery Savings Analyser integration."""
+"""Battery Payback integration."""
 from __future__ import annotations
 
 import logging
@@ -7,7 +7,7 @@ from homeassistant.components.frontend import async_remove_panel
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
-from .const import DOMAIN, PLATFORMS
+from .const import DOMAIN, INTEGRATION_NAME, PLATFORMS
 from .coordinator import JackerySavingsCoordinator
 from .dashboard import PANEL_PATH, async_register_assets, async_register_dashboard
 
@@ -29,9 +29,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     try:
         await async_register_dashboard(hass, entry.entry_id)
     except ValueError as err:
-        _LOGGER.warning("Kan het Jackery-dashboard niet toevoegen: %s", err)
+        _LOGGER.warning("Kan het Battery Payback-dashboard niet toevoegen: %s", err)
     else:
         entry.async_on_unload(lambda: async_remove_panel(hass, PANEL_PATH))
+    if entry.title == "Jackery Savings Analyser":
+        hass.config_entries.async_update_entry(entry, title=INTEGRATION_NAME)
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
     return True
 

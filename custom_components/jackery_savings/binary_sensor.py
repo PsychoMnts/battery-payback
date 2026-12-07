@@ -4,7 +4,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
-from .const import DOMAIN
+from .const import DOMAIN, INTEGRATION_NAME
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities) -> None:
     async_add_entities([InputHealth(hass.data[DOMAIN][entry.entry_id], entry)])
@@ -17,7 +17,7 @@ class InputHealth(CoordinatorEntity, BinarySensorEntity):
         super().__init__(coordinator)
         self._entry_id = entry.entry_id
         self._attr_unique_id = f"{entry.entry_id}_input_health"
-        self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, entry.entry_id)}, name="Jackery Savings Analyser", manufacturer="Community")
+        self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, entry.entry_id)}, name=INTEGRATION_NAME, manufacturer="Community")
     @property
     def is_on(self):
         return bool(self.coordinator.data and all(self.coordinator.data["inputs_available"].get(k) for k in ("battery_charge", "battery_discharge", "grid_import", "price")))

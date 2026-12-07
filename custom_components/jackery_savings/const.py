@@ -1,7 +1,8 @@
-"""Constants for the Jackery Savings Analyser integration."""
+"""Constants for the Battery Payback integration."""
 from datetime import timedelta
 
 DOMAIN = "jackery_savings"
+INTEGRATION_NAME = "Battery Payback"
 PLATFORMS = ["sensor", "binary_sensor"]
 SCAN_INTERVAL = timedelta(minutes=5)
 CONF_BATTERY_CHARGE = "battery_charge"
