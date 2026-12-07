@@ -13,8 +13,12 @@ const exportSources = {
   geen_tarief: "Tarief ontbreekt",
 };
 const periods = { day: "Dag", month: "Maand", year: "Jaar", all: "Sinds begin meting" };
-const tabs = { overview: "Overzicht", analysis: "Analyse", payback: "Terugverdientijd" };
+const tabs = { overview: "Overzicht", analysis: "Analyse", payback: "Terugverdientijd", contract: "Contract" };
 const chartTitles = { day: "Per uur", month: "Per dag", year: "Per maand", all: "Per maand · laatste 24 maanden" };
+
+function formatRate(value) {
+  return Number.isFinite(value) ? `€ ${rate.format(value)}/kWh` : "—";
+}
 
 function chartLabel(key, period, timeZone) {
   if (period === "day") {
@@ -63,7 +67,7 @@ const groups = [
     ],
   },
   {
-    title: "Net en Tibber",
+    title: "Net en tarieven",
     icon: "mdi:transmission-tower",
     accent: "grid",
     rows: [
@@ -121,6 +125,10 @@ class JackerySavingsPanel extends HTMLElement {
         }
         .tabs button { border-bottom: 3px solid transparent; }
         .tabs button[aria-pressed="true"] { border-color: var(--primary-color); font-weight: 650; }
+        @media (max-width: 480px) {
+          .tabs { gap: 4px; }
+          .tabs button { padding-inline: 8px; }
+        }
         .navigation button { border: 1px solid var(--divider-color); border-radius: 8px; }
         .navigation button:disabled { opacity: .46; cursor: default; }
         .day-score {
@@ -148,6 +156,10 @@ class JackerySavingsPanel extends HTMLElement {
           border: 1px solid var(--divider-color); border-radius: 6px; font: inherit;
         }
         .settings-link { color: var(--primary-color); }
+        .contract-copy { display: grid; gap: 12px; padding: 0 16px 16px; }
+        .contract-details { margin-block-end: 16px; }
+        .contract-formula { padding: 10px 12px; border-radius: 8px; background: var(--secondary-background-color); }
+        #contract-import-price, #contract-export-price, [data-contract-rate] { white-space: nowrap; }
 
         .periods { display: flex; flex-wrap: wrap; gap: 8px; margin-block-end: 12px; }
         .periods button {
@@ -263,7 +275,7 @@ class JackerySavingsPanel extends HTMLElement {
             <h2><ha-icon icon="mdi:clipboard-pulse-outline" aria-hidden="true"></ha-icon>Meetkwaliteit</h2>
             <div class="info"><span>Verplichte meetinput</span><strong id="health">—</strong></div>
             <div class="info"><span>Laatste meting</span><strong id="last-measurement">—</strong></div>
-            <p class="note">De eurobedragen zijn schattingen. De berekening gebruikt meetintervallen, geen Tibber-jaarafrekening.</p>
+            <p class="note">De eurobedragen zijn schattingen op basis van meetintervallen.</p>
           </section>
         </div>
         <section class="chart" aria-labelledby="chart-title">
@@ -321,6 +333,53 @@ class JackerySavingsPanel extends HTMLElement {
               <a class="settings-link" id="investment-settings">Aanschafkosten en startdatum instellen</a>
             </div>
             <p class="note">De prognose gebruikt maximaal 30 recente, voldoende gemeten dagen (minimaal zeven). Je eigen daginschatting kan dit gemiddelde vervangen. Geschatte dagen blijven apart van de geboekte historie. De besparing van zonnepanelen telt hier niet mee.</p>
+          </section>
+        </div>
+        <div class="stack" id="view-contract" hidden>
+          <section aria-labelledby="contract-title">
+            <h2 id="contract-title">Stroomcontract</h2>
+            <div class="info"><span>Energieleverancier</span><strong id="contract-supplier">—</strong></div>
+            <div class="info"><span>Regeling bij laatste meting</span><strong id="contract-regime">—</strong></div>
+            <div class="info"><span>Afnameprijs nu</span><strong id="contract-import-price">—</strong></div>
+            <div class="info"><span>Terugleverprijs nu</span><strong id="contract-export-price">—</strong></div>
+            <div class="info"><span>Bron terugleverprijs</span><strong id="contract-export-source">—</strong></div>
+            <p class="note"><a class="settings-link" id="contract-settings">Leverancier en tarieven instellen</a></p>
+          </section>
+          <div class="dashboard-grid contract-details" data-contract-provider="tibber" hidden>
+            <section aria-labelledby="contract-2026-title">
+              <h2 id="contract-2026-title">Tot en met 31 december 2026</h2>
+              <div class="contract-copy">
+                <p>Tibber rekent voor afname de beursprijs per kwartier plus inkoopvergoeding, energiebelasting en btw. Battery Payback leest die all-in prijs uit je stroomprijssensor.</p>
+                <p>Bij teruglevering benadert Battery Payback het maandelijkse voorschot van Tibber met deze formule.</p>
+                <p class="contract-formula"><b>Terugleverprijs</b> = all-in prijs − verkoopvergoeding</p>
+                <p>Op de jaarafrekening saldeert Tibber de energiebelasting tot het aantal kWh dat je hebt afgenomen. Bij meer teruglevering corrigeert Tibber de eerder vergoede energiebelasting over het overschot. Ook in 2027 kun je nog een correctiefactuur over 2026 krijgen.</p>
+                <p class="contract-formula"><b>Indicatieve jaarcorrectie</b> = teruggeleverde kWh boven de gemeten jaarafname × <span id="contract-tax-2026">—</span> (eerste belastingschijf)</p>
+              </div>
+              <div class="info"><span>Ingestelde verkoopvergoeding incl. btw</span><strong data-contract-rate="sale_fee_2026">—</strong></div>
+              <div class="info"><span>Geschatte correctie over gemeten 2026</span><strong id="contract-correction">—</strong></div>
+              <p class="note"><a class="settings-link" href="https://support.tibber.com/hc/nl/articles/48146861121809-Hoe-werkt-salderen-bij-Tibber" target="_blank" rel="noopener noreferrer">Tibber over salderen in 2026</a></p>
+            </section>
+            <section aria-labelledby="contract-2027-title">
+              <h2 id="contract-2027-title">Vanaf 1 januari 2027</h2>
+              <div class="contract-copy">
+                <p>Afname en teruglevering worden apart afgerekend. Voor alle netafname betaal je de all-in prijs. Tibber gaat voor teruglevering uit van de kale beursprijs per kwartier. De verkoopvergoeding vervalt.</p>
+                <p>Battery Payback leidt in 2027 de beursprijs af uit je stroomprijssensor. De belasting en inkoopvergoeding in de formule zijn inclusief btw.</p>
+                <p class="contract-formula"><b>Geschatte terugleverprijs</b> = (all-in prijs − energiebelasting − inkoopvergoeding) ÷ <span id="contract-vat-factor">—</span></p>
+                <p>De beursprijs van een kwartier kan negatief zijn. Vanaf 2028 heeft Battery Payback een eigen terugleverprijssensor nodig zolang er geen tarief voor dat jaar is toegevoegd.</p>
+              </div>
+              <div class="info"><span>Ingestelde energiebelasting incl. btw</span><strong data-contract-rate="energy_tax_2027">—</strong></div>
+              <div class="info"><span>Ingestelde inkoopvergoeding incl. btw</span><strong data-contract-rate="purchase_fee_2027">—</strong></div>
+              <p class="note"><a class="settings-link" href="https://support.tibber.com/hc/nl/articles/53156925897233-Salderen-vanaf-2027" target="_blank" rel="noopener noreferrer">Tibber over teruglevering vanaf 2027</a></p>
+            </section>
+          </div>
+          <section aria-labelledby="contract-accounting-title">
+            <h2 id="contract-accounting-title">Van tarief naar schatting</h2>
+            <div class="contract-copy">
+              <p>Battery Payback vermenigvuldigt per meetinterval de gemeten kWh met de beschikbare prijs. Een ingestelde netto terugleverprijssensor heeft voorrang op het afgeleide tarief. Netto accuresultaat is de waarde van ontladen min de laadkosten.</p>
+              <p>De schatting gaat over variabele kosten en opbrengsten per kWh. Vaste leveringskosten, netbeheerkosten, de vaste vermindering energiebelasting en correcties op je factuur vallen buiten de geschatte besparing.</p>
+              <p>Van 1 januari 2027 tot 1 januari 2030 geldt een wettelijke terugleververgoeding van minimaal 50% van het kale leveringstarief. De vergoeding mag over ten minste een maand gewogen gemiddeld niet negatief zijn. Het dashboard schat de prijs per meetinterval.</p>
+              <p><a class="settings-link" href="https://consument.acm.nl/elektriciteit-en-gas/duurzame-energie/wat-is-salderen" target="_blank" rel="noopener noreferrer">ACM ConsuWijzer over salderen en terugleveren</a></p>
+            </div>
           </section>
         </div>
         <template id="month-controls">
@@ -417,6 +476,10 @@ class JackerySavingsPanel extends HTMLElement {
       node(`view-${tab}`).hidden = tab !== this._tab;
       this.shadowRoot.querySelector(`[data-tab="${tab}"]`).setAttribute("aria-pressed", String(tab === this._tab));
     }
+    if (this._tab === "contract") {
+      this._updateContract(attrs, online);
+      return;
+    }
     const navHost = this._tab === "analysis" ? node("analysis-navigation") : node("overview-navigation");
     if (this._monthControls.parentElement !== navHost) navHost.append(this._monthControls);
     this._monthControls.hidden = !month || (this._tab === "overview" && period !== "month");
@@ -491,7 +554,6 @@ class JackerySavingsPanel extends HTMLElement {
       ? (dashboard?.days ?? []).filter(([day]) => day.startsWith(month))
       : dashboard?.series?.[period] ?? [];
     this._renderChart(period, series, showSolar, timeZone);
-    const formatRate = (value) => Number.isFinite(value) ? `€ ${rate.format(value)}/kWh` : "—";
     show("import-price", online ? formatRate(attrs.current_price) : "—");
     show("export-price", online ? formatRate(attrs.current_export_price) : "—");
     show("export-source", online ? (exportSources[attrs.export_rate_source] ?? "—") : "—");
@@ -514,6 +576,33 @@ class JackerySavingsPanel extends HTMLElement {
     solarNote.hidden = Boolean(configured.solar && configured.grid_export);
     solarNote.textContent = "Koppel zonne-opwek en teruglevering in de integratie voor het volledige zonneoverzicht.";
   }
+
+  _updateContract(attrs, online) {
+    const node = (id) => this.shadowRoot.getElementById(id);
+    const show = (id, value) => { node(id).textContent = value; };
+    const contract = attrs.contract;
+    const regimes = { saldering: "Met saldering", geen_saldering: "Zonder saldering" };
+    show("contract-supplier", contract?.supplier_name ?? "—");
+    show("contract-regime", regimes[attrs.billing_regime] ?? "—");
+    show("contract-import-price", online ? formatRate(attrs.current_price) : "—");
+    show("contract-export-price", online ? formatRate(attrs.current_export_price) : "—");
+    const source = attrs.export_rate_source === "sensor" && !Number.isFinite(attrs.current_export_price)
+      ? "Eigen terugleverprijssensor niet beschikbaar"
+      : exportSources[attrs.export_rate_source];
+    show("contract-export-source", online ? (source ?? "—") : "—");
+    node("contract-settings").href = attrs.settings_url ?? "/config/integrations";
+    for (const details of this.shadowRoot.querySelectorAll("[data-contract-provider]")) {
+      details.hidden = details.dataset.contractProvider !== contract?.supplier;
+    }
+    for (const field of this.shadowRoot.querySelectorAll("[data-contract-rate]")) {
+      field.textContent = formatRate(contract?.rates?.[field.dataset.contractRate]);
+    }
+    show("contract-tax-2026", formatRate(contract?.provisional_energy_tax_2026));
+    show("contract-vat-factor", Number.isFinite(contract?.vat_factor) ? rate.format(contract.vat_factor) : "—");
+    show("contract-correction", Number.isFinite(attrs.observed_tax_correction)
+      ? money.format(attrs.observed_tax_correction) : "—");
+  }
+
   _showSoc(node, boundary, timeZone) {
     if (!boundary) {
       node.textContent = "—";

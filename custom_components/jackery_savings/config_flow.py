@@ -7,11 +7,11 @@ from homeassistant.helpers import selector
 
 from .const import (
     CONF_BATTERY_CHARGE, CONF_BATTERY_DISCHARGE, CONF_BATTERY_EXPORT,
-    CONF_ENERGY_TAX, CONF_EXPORT_PRICE, CONF_GRID_EXPORT, CONF_GRID_IMPORT,
-    CONF_PRICE, CONF_PURCHASE_FEE, CONF_PV_CHARGE, CONF_ROUND_TRIP_EFFICIENCY,
-    CONF_SALE_FEE, CONF_SOLAR, DOMAIN, INTEGRATION_NAME,
+    CONF_ENERGY_SUPPLIER, CONF_EXPORT_PRICE, CONF_GRID_EXPORT, CONF_GRID_IMPORT,
+    CONF_PRICE, CONF_PV_CHARGE, CONF_ROUND_TRIP_EFFICIENCY, CONF_SOLAR, DOMAIN,
+    INTEGRATION_NAME,
 )
-from .tariffs import DEFAULT_PURCHASE_FEE, DEFAULT_SALE_FEE_2026, ENERGY_TAX_2027
+from .tariffs import DEFAULT_SUPPLIER, SUPPLIER_PROFILES
 
 REQUIRED_METERS = (CONF_BATTERY_CHARGE, CONF_BATTERY_DISCHARGE, CONF_GRID_IMPORT)
 OPTIONAL_METERS = (CONF_SOLAR, CONF_GRID_EXPORT, CONF_PV_CHARGE, CONF_BATTERY_EXPORT)
@@ -23,11 +23,22 @@ OPTIONAL_ENTITIES = (*OPTIONAL_METERS, CONF_EXPORT_PRICE, SOC, PURCHASE_DATE)
 
 def _schema(defaults: dict | None = None) -> vol.Schema:
     defaults = defaults or {}
+    supplier = defaults.get(CONF_ENERGY_SUPPLIER, DEFAULT_SUPPLIER)
     meter = selector.EntitySelector(selector.EntitySelectorConfig(
         filter=[selector.EntityFilterSelectorConfig(domain="sensor", device_class="energy")],
     ))
     price = selector.EntitySelector(selector.EntitySelectorConfig(domain="sensor"))
-    fields = {}
+    fields = {
+        vol.Required(CONF_ENERGY_SUPPLIER, default=supplier): selector.SelectSelector(
+            selector.SelectSelectorConfig(
+                options=[
+                    selector.SelectOptionDict(value=key, label=profile.name)
+                    for key, profile in SUPPLIER_PROFILES.items()
+                ],
+                mode=selector.SelectSelectorMode.DROPDOWN,
+            )
+        ),
+    }
     for key in (*REQUIRED_METERS, *OPTIONAL_METERS, CONF_PRICE, CONF_EXPORT_PRICE):
         marker = vol.Optional if key in OPTIONAL_ENTITIES else vol.Required
         description = {"suggested_value": defaults[key]} if defaults.get(key) else None
@@ -48,14 +59,11 @@ def _schema(defaults: dict | None = None) -> vol.Schema:
             unit_of_measurement="€",
         ))
     )
-    for key, default, minimum, maximum in (
-        (CONF_ROUND_TRIP_EFFICIENCY, 0.9, 0.1, 1.0),
-        (CONF_SALE_FEE, DEFAULT_SALE_FEE_2026, 0, 1),
-        (CONF_PURCHASE_FEE, DEFAULT_PURCHASE_FEE, 0, 1),
-        (CONF_ENERGY_TAX, ENERGY_TAX_2027, 0, 1),
-    ):
+    rate_defaults = SUPPLIER_PROFILES[supplier].rate_defaults
+    for key, default in {CONF_ROUND_TRIP_EFFICIENCY: 0.9, **rate_defaults}.items():
         fields[vol.Required(key, default=defaults.get(key, default))] = vol.All(
-            vol.Coerce(float), vol.Range(min=minimum, max=maximum)
+            vol.Coerce(float),
+            vol.Range(min=0.1 if key == CONF_ROUND_TRIP_EFFICIENCY else 0, max=1),
         )
     return vol.Schema(fields)
 

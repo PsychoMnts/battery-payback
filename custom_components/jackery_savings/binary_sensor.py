@@ -33,6 +33,8 @@ class InputHealth(CoordinatorEntity, BinarySensorEntity):
                 for key in ("solar", "grid_export", "export_price", "pv_charge", "battery_export", "battery_soc")
             },
             "accounting_quality": data.get("data_quality"),
+            "contract": self.coordinator.contract,
+            "billing_regime": data.get("billing_regime"),
             "current_price": data.get("current_price"),
             "export_rate_source": data.get("export_rate_source"),
             "observed_tax_correction": data.get("observed_tax_correction"),

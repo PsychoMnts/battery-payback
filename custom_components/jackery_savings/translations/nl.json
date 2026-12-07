@@ -3,8 +3,9 @@
     "step": {
       "user": {
         "title": "Battery Payback",
-        "description": "Kies oplopende energietellers in Wh of kWh en één Tibber-prijssensor.",
+        "description": "Kies je energieleverancier, oplopende energietellers in Wh of kWh en een all-in stroomprijssensor.",
         "data": {
+          "energy_supplier": "Energieleverancier",
           "battery_charge": "Accu laden uit net / AC",
           "battery_discharge": "Accu ontladen naar woning / AC",
           "grid_import": "Netafname · cumulatieve meterstand",
@@ -12,7 +13,7 @@
           "grid_export": "Teruglevering · cumulatieve meterstand",
           "pv_charge": "Zonnepanelen naar accu · optioneel",
           "battery_export": "Accu naar net · optioneel",
-          "price": "Tibber stroomprijs · inclusief belasting",
+          "price": "Stroomprijs · inclusief belasting en btw",
           "export_price": "Eigen netto terugleverprijs · optioneel",
           "round_trip_efficiency": "Accurendement (0,90 = 90%)",
           "sale_fee_2026": "Verkoopvergoeding 2026 · €/kWh incl. btw",
@@ -49,8 +50,9 @@
     "step": {
       "init": {
         "title": "Battery Payback",
-        "description": "Kies oplopende energietellers in Wh of kWh en één Tibber-prijssensor.",
+        "description": "Kies je energieleverancier, oplopende energietellers in Wh of kWh en een all-in stroomprijssensor.",
         "data": {
+          "energy_supplier": "Energieleverancier",
           "battery_charge": "Accu laden uit net / AC",
           "battery_discharge": "Accu ontladen naar woning / AC",
           "grid_import": "Netafname · cumulatieve meterstand",
@@ -58,7 +60,7 @@
           "grid_export": "Teruglevering · cumulatieve meterstand",
           "pv_charge": "Zonnepanelen naar accu · optioneel",
           "battery_export": "Accu naar net · optioneel",
-          "price": "Tibber stroomprijs · inclusief belasting",
+          "price": "Stroomprijs · inclusief belasting en btw",
           "export_price": "Eigen netto terugleverprijs · optioneel",
           "round_trip_efficiency": "Accurendement (0,90 = 90%)",
           "sale_fee_2026": "Verkoopvergoeding 2026 · €/kWh incl. btw",

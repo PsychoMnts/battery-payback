@@ -13,6 +13,7 @@ Battery Payback volgt hoeveel je thuisaccu netto oplevert en wanneer je de aansc
 - **Overzicht** toont de dagscore voor vandaag en de bijdrage van accu en zonnepanelen. Kies **Dag**, **Maand**, **Jaar** of **Sinds begin meting**. De kaarten tonen ook het eerste en laatste gemeten SOC binnen de gekozen periode.
 - **Analyse** combineert de laad- en ontlaadtijdlijn met het inkooptarief. Kies een meetdag en selecteer een punt met je muis of de pijltjestoetsen. De tabel vergelijkt de gekozen maand met de vorige maand en dezelfde maand een jaar eerder, in euro’s en kWh.
 - **Terugverdientijd** vergelijkt jouw aanschaf- en installatiekosten met het geboekte accuresultaat. Vul de kosten en startdatum in bij de opties van de integratie. Je kunt apart aanvinken dat de prognose ook ontbrekende dagen schat.
+- **Contract** toont je energieleverancier, actuele tarieven en de bron van je terugleverprijs. Je ziet de formules met de ingestelde tariefcomponenten en wat er verandert als salderen stopt op 1 januari 2027.
 
 ![Analyse met tijdlijn van de accu, stroomprijs en vergelijking per maand](docs/images/jackery-dashboard-analyse-v0.5.png)
 
@@ -36,11 +37,11 @@ Het dashboard wordt als eigen paneel meegeleverd. Je hoeft geen Lovelace-dashboa
 
 ## Sensoren kiezen
 
-Voeg **Battery Payback** toe in **Instellingen → Apparaten & diensten**. Gebruik voor energiestromen oplopende tellers in Wh of kWh. Gebruik bij een sensor in W een [Home Assistant-integratiehelper](https://www.home-assistant.io/docs/energy/faq/#using-a-power-sensor-or-a-flow-rate-sensor) om er een energieteller van te maken.
+Voeg **Battery Payback** toe in **Instellingen → Apparaten & diensten**. Kies bij de installatie of in de opties van de integratie je **energieleverancier**. Tibber is momenteel de enige optie en de standaard voor bestaande configuraties. Gebruik voor energiestromen oplopende tellers in Wh of kWh. Gebruik bij een sensor in W een [Home Assistant-integratiehelper](https://www.home-assistant.io/docs/energy/faq/#using-a-power-sensor-or-a-flow-rate-sensor) om er een energieteller van te maken.
 
 | Veld | Sensor |
 | --- | --- |
-| Tibber stroomprijs | **Electricity price** van de officiële Tibber-integratie, in EUR/kWh inclusief belastingen. |
+| Stroomprijs | Bij Tibber gebruik je **Electricity price** van de officiële Tibber-integratie, in EUR/kWh inclusief belastingen. |
 | Netafname | Tibber Pulse **Last meter consumption**. |
 | Teruglevering | Tibber Pulse **Last meter production**. |
 | Zonne-opwek | De totale energieteller van je omvormer of accu. Gebruik het totaal van jouw PV-installatie, zonder dezelfde opwek dubbel mee te tellen. |

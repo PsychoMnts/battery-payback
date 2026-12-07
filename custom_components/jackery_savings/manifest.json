@@ -12,7 +12,7 @@
   ],
   "documentation": "https://github.com/PsychoMnts/battery-payback",
   "iot_class": "local_polling",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "requirements": [],
   "issue_tracker": "https://github.com/PsychoMnts/battery-payback/issues"
 }

@@ -16,12 +16,9 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from homeassistant.util import dt as dt_util
 
 from .analysis_data import BatteryActivity
-from .const import INTEGRATION_NAME, SCAN_INTERVAL
+from .const import CONF_ENERGY_SUPPLIER, INTEGRATION_NAME, SCAN_INTERVAL
 from .periods import PeriodTotals
-from .tariffs import (
-    DEFAULT_PURCHASE_FEE, DEFAULT_SALE_FEE_2026, ENERGY_TAX_2026, ENERGY_TAX_2027,
-    END_OF_SALDERING, ExportRate, tibber_export_rate,
-)
+from .tariffs import DEFAULT_SUPPLIER, END_OF_SALDERING, SUPPLIER_PROFILES, VAT_FACTOR, ExportRate
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -33,6 +30,19 @@ class JackerySavingsCoordinator(DataUpdateCoordinator[dict]):
         super().__init__(hass, _LOGGER, name=INTEGRATION_NAME, update_interval=SCAN_INTERVAL)
         self.entry = entry
         self.config = {**entry.data, **entry.options}
+        supplier = self.config.get(CONF_ENERGY_SUPPLIER, DEFAULT_SUPPLIER)
+        self.supplier_profile = SUPPLIER_PROFILES[supplier]
+        self.contract_rates = {
+            key: self.config.get(key, default)
+            for key, default in self.supplier_profile.rate_defaults.items()
+        }
+        self.contract = {
+            "supplier": supplier,
+            "supplier_name": self.supplier_profile.name,
+            "rates": self.contract_rates,
+            "vat_factor": VAT_FACTOR,
+            "provisional_energy_tax_2026": self.supplier_profile.provisional_energy_tax_2026,
+        }
         self.store = Store(hass, 1, f"{entry.entry_id}_accounting")
         self.totals = {"battery_charge_kwh": 0.0, "battery_discharge_kwh": 0.0,
                        "battery_charge_cost": 0.0, "battery_discharge_value": 0.0,
@@ -99,11 +109,8 @@ class JackerySavingsCoordinator(DataUpdateCoordinator[dict]):
         if keys["export_price"]:
             rate = ExportRate(values["export_price"], "sensor")
         else:
-            rate = tibber_export_rate(
-                now.date(), price,
-                sale_fee=self.config.get("sale_fee_2026", DEFAULT_SALE_FEE_2026),
-                purchase_fee=self.config.get("purchase_fee_2027", DEFAULT_PURCHASE_FEE),
-                energy_tax=self.config.get("energy_tax_2027", ENERGY_TAX_2027),
+            rate = self.supplier_profile.estimate_export_rate(
+                now.date(), price, self.contract_rates
             )
 
         grid_charge = deltas.get("battery_charge", 0.0)
@@ -172,6 +179,7 @@ class JackerySavingsCoordinator(DataUpdateCoordinator[dict]):
         excess_export = max(
             0.0, year.get("grid_export_kwh", 0.0) - year.get("grid_import_kwh", 0.0)
         )
+        correction_rate = self.supplier_profile.provisional_energy_tax_2026
         return {
             **self.totals,
             "current_price": price,
@@ -179,8 +187,8 @@ class JackerySavingsCoordinator(DataUpdateCoordinator[dict]):
             "export_rate_source": rate.source,
             "round_trip_efficiency": efficiency,
             "billing_regime": "saldering" if now.date() < END_OF_SALDERING else "geen_saldering",
-            "observed_tax_correction": excess_export * ENERGY_TAX_2026
-            if year and keys["grid_export"] else None,
+            "observed_tax_correction": excess_export * correction_rate
+            if year and keys["grid_export"] and correction_rate is not None else None,
             "inputs_available": {key: value is not None for key, value in values.items()},
             "dashboard_periods": dashboard_periods,
             "battery_samples": self.activity.samples,

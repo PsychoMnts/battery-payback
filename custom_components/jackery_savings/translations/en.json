@@ -3,8 +3,9 @@
     "step": {
       "user": {
         "title": "Battery Payback",
-        "description": "Select cumulative energy meters in Wh or kWh and one Tibber price sensor.",
+        "description": "Select your energy supplier, cumulative energy meters in Wh or kWh, and an all-in electricity price sensor.",
         "data": {
+          "energy_supplier": "Energy supplier",
           "battery_charge": "Battery charging from grid / AC",
           "battery_discharge": "Battery discharge to home / AC",
           "grid_import": "Grid import · cumulative meter reading",
@@ -12,7 +13,7 @@
           "grid_export": "Grid export · cumulative meter reading",
           "pv_charge": "Solar to battery · optional",
           "battery_export": "Battery to grid · optional",
-          "price": "Tibber electricity price · including tax",
+          "price": "Electricity price · including taxes and VAT",
           "export_price": "Custom net export price · optional",
           "round_trip_efficiency": "Battery efficiency (0.90 = 90%)",
           "sale_fee_2026": "2026 selling fee · €/kWh including VAT",
@@ -49,8 +50,9 @@
     "step": {
       "init": {
         "title": "Battery Payback",
-        "description": "Select cumulative energy meters in Wh or kWh and one Tibber price sensor.",
+        "description": "Select your energy supplier, cumulative energy meters in Wh or kWh, and an all-in electricity price sensor.",
         "data": {
+          "energy_supplier": "Energy supplier",
           "battery_charge": "Battery charging from grid / AC",
           "battery_discharge": "Battery discharge to home / AC",
           "grid_import": "Grid import · cumulative meter reading",
@@ -58,7 +60,7 @@
           "grid_export": "Grid export · cumulative meter reading",
           "pv_charge": "Solar to battery · optional",
           "battery_export": "Battery to grid · optional",
-          "price": "Tibber electricity price · including tax",
+          "price": "Electricity price · including taxes and VAT",
           "export_price": "Custom net export price · optional",
           "round_trip_efficiency": "Battery efficiency (0.90 = 90%)",
           "sale_fee_2026": "2026 selling fee · €/kWh including VAT",
