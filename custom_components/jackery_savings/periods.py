@@ -6,15 +6,29 @@ from datetime import datetime, timedelta, timezone
 HOUR_FORMAT = "%Y-%m-%dT%H:00Z"
 
 
-def correct_zero_generation(totals: dict[str, float], *, solar_configured: bool) -> None:
-    """Remove legacy solar credits for totals with zero recorded generation."""
-    if totals.get("solar_generation_kwh") != 0:
+def correct_legacy_solar_value(totals: dict[str, float], *, solar_configured: bool) -> None:
+    """Bound legacy solar export using the stored value per kWh of net export."""
+    generation = totals.get("solar_generation_kwh")
+    if generation is None:
         return
-    if solar_configured and "battery_charge_cost" in totals:
-        totals["battery_charge_cost"] -= totals.get("solar_to_battery_value", 0.0)
-    for metric in ("solar_direct_kwh", "solar_export_value", "solar_to_battery_value", "solar_savings"):
-        if metric in totals:
-            totals[metric] = 0.0
+    if generation == 0:
+        if solar_configured and "battery_charge_cost" in totals:
+            totals["battery_charge_cost"] -= totals.get("solar_to_battery_value", 0.0)
+        for metric in ("solar_direct_kwh", "solar_export_value", "solar_to_battery_value", "solar_savings"):
+            if metric in totals:
+                totals[metric] = 0.0
+        return
+
+    net_export = totals.get("grid_export_kwh", 0.0)
+    possible_solar_export = max(0.0, generation - totals.get("solar_direct_kwh", 0.0))
+    if net_export <= possible_solar_export or "solar_export_value" not in totals:
+        return
+    old_value = totals["solar_export_value"]
+    # The legacy store lacks priced solar-export volume and interval tariffs.
+    corrected_value = old_value * (possible_solar_export / net_export)
+    totals["solar_export_value"] = corrected_value
+    if "solar_savings" in totals:
+        totals["solar_savings"] += corrected_value - old_value
 
 
 class PeriodTotals:
@@ -26,12 +40,15 @@ class PeriodTotals:
             "hour": {}, "day": {}, "month": {}, "year": {},
         }
 
-    def restore(self, saved: dict, *, solar_configured: bool) -> None:
+    def restore(self, saved: dict) -> None:
         self.started_at = saved.get("started_at")
         for period in self.buckets:
             self.buckets[period] = saved.get(period, {})
-            for totals in self.buckets[period].values():
-                correct_zero_generation(totals, solar_configured=solar_configured)
+
+    def correct_legacy_solar_values(self, *, solar_configured: bool) -> None:
+        for buckets in self.buckets.values():
+            for totals in buckets.values():
+                correct_legacy_solar_value(totals, solar_configured=solar_configured)
 
     def as_dict(self) -> dict:
         return {"started_at": self.started_at, **self.buckets}

@@ -17,7 +17,7 @@ from homeassistant.util import dt as dt_util
 
 from .analysis_data import BatteryActivity
 from .const import CONF_ENERGY_SUPPLIER, INTEGRATION_NAME, SCAN_INTERVAL
-from .periods import PeriodTotals, correct_zero_generation
+from .periods import PeriodTotals, correct_legacy_solar_value
 from .tariffs import DEFAULT_SUPPLIER, END_OF_SALDERING, SUPPLIER_PROFILES, VAT_FACTOR, ExportRate
 
 _LOGGER = logging.getLogger(__name__)
@@ -59,13 +59,15 @@ class JackerySavingsCoordinator(DataUpdateCoordinator[dict]):
         if not self._loaded:
             saved = await self.store.async_load()
             if saved:
-                solar_configured = bool(self.config.get("solar"))
                 self.totals.update(saved.get("totals", {}))
-                correct_zero_generation(self.totals, solar_configured=solar_configured)
                 self.previous = saved.get("previous", {})
                 self.previous_entities = saved.get("previous_entities", {})
-                self.periods.restore(saved.get("periods", {}), solar_configured=solar_configured)
+                self.periods.restore(saved.get("periods", {}))
                 self.activity.restore(saved.get("activity", {}))
+                if not saved.get("legacy_solar_values_corrected"):
+                    solar_configured = bool(self.config.get("solar"))
+                    correct_legacy_solar_value(self.totals, solar_configured=solar_configured)
+                    self.periods.correct_legacy_solar_values(solar_configured=solar_configured)
             self._loaded = True
         now = dt_util.now()
         keys = {
@@ -167,6 +169,7 @@ class JackerySavingsCoordinator(DataUpdateCoordinator[dict]):
         self.totals["last_updated"] = now.isoformat()
         self.totals["data_quality"] = "estimated"
         await self.store.async_save({
+            "legacy_solar_values_corrected": True,
             "totals": self.totals,
             "previous": self.previous,
             "previous_entities": self.previous_entities,
