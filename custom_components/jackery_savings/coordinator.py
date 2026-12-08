@@ -5,6 +5,7 @@ figures are estimates at the price visible when a difference is sampled.
 """
 from __future__ import annotations
 
+import json
 import logging
 from math import isfinite
 
@@ -16,7 +17,12 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from homeassistant.util import dt as dt_util
 
 from .analysis_data import BatteryActivity
-from .const import CONF_ENERGY_SUPPLIER, INTEGRATION_NAME, SCAN_INTERVAL
+from .const import INTEGRATION_NAME, SCAN_INTERVAL
+from .contracts import CUSTOM_ANNUAL_COSTS, CUSTOM_RATES, LEGACY_ID, ContractSchedule
+from .custom_contract import (
+    CUSTOM_SUPPLIER, annual_export_brackets,
+    annual_export_cost, custom_import_rate,
+)
 from .periods import PeriodTotals, correct_legacy_solar_value
 from .tariffs import DEFAULT_SUPPLIER, END_OF_SALDERING, SUPPLIER_PROFILES, VAT_FACTOR, ExportRate
 
@@ -26,23 +32,16 @@ _LOGGER = logging.getLogger(__name__)
 class JackerySavingsCoordinator(DataUpdateCoordinator[dict]):
     """Collect sensor deltas and accumulate transparent estimates."""
 
-    def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry, schedule: ContractSchedule | None = None) -> None:
         super().__init__(hass, _LOGGER, name=INTEGRATION_NAME, update_interval=SCAN_INTERVAL)
         self.entry = entry
         self.config = {**entry.data, **entry.options}
-        supplier = self.config.get(CONF_ENERGY_SUPPLIER, DEFAULT_SUPPLIER)
-        self.supplier_profile = SUPPLIER_PROFILES[supplier]
-        self.contract_rates = {
-            key: self.config.get(key, default)
-            for key, default in self.supplier_profile.rate_defaults.items()
-        }
-        self.contract = {
-            "supplier": supplier,
-            "supplier_name": self.supplier_profile.name,
-            "rates": self.contract_rates,
-            "vat_factor": VAT_FACTOR,
-            "provisional_energy_tax_2026": self.supplier_profile.provisional_energy_tax_2026,
-        }
+        self.schedule = schedule if schedule is not None else ContractSchedule(hass, entry.entry_id, self.config)
+        self.contract: dict = {}
+        self.export_sensor: str | None = None
+        self.last_pricing_key: str | None = None
+        self.last_contract_id: str | None = None
+        self.contract_year_totals: dict = {}
         self.store = Store(hass, 1, f"{entry.entry_id}_accounting")
         self.totals = {"battery_charge_kwh": 0.0, "battery_discharge_kwh": 0.0,
                        "battery_charge_cost": 0.0, "battery_discharge_value": 0.0,
@@ -57,10 +56,14 @@ class JackerySavingsCoordinator(DataUpdateCoordinator[dict]):
 
     async def _async_update_data(self) -> dict:
         if not self._loaded:
+            await self.schedule.async_load()
             saved = await self.store.async_load()
             if saved:
                 self.totals.update(saved.get("totals", {}))
                 self.previous = saved.get("previous", {})
+                self.last_pricing_key = saved.get("last_pricing_key")
+                self.last_contract_id = saved.get("last_contract_id")
+                self.contract_year_totals = saved.get("contract_year_totals", {})
                 self.previous_entities = saved.get("previous_entities", {})
                 self.periods.restore(saved.get("periods", {}))
                 self.activity.restore(saved.get("activity", {}))
@@ -70,6 +73,17 @@ class JackerySavingsCoordinator(DataUpdateCoordinator[dict]):
                     self.periods.correct_legacy_solar_values(solar_configured=solar_configured)
             self._loaded = True
         now = dt_util.now()
+        day = now.date()
+        active = self.schedule.active(day)
+        contract_id = active["id"] if active is not None else None
+        revision = self.schedule.revision
+        managed = revision > 0
+        supplier = active["supplier"] if active is not None else None
+        tariffs = active["tariffs"] if active is not None else {}
+        custom = supplier == CUSTOM_SUPPLIER
+        tibber = SUPPLIER_PROFILES[DEFAULT_SUPPLIER] if supplier == DEFAULT_SUPPLIER else None
+        import_sensor = tariffs.get("import_sensor" if custom else "price")
+        self.export_sensor = tariffs.get("export_sensor" if custom else "export_price")
         keys = {
             "battery_charge": self.config["battery_charge"],
             "battery_discharge": self.config["battery_discharge"],
@@ -77,19 +91,34 @@ class JackerySavingsCoordinator(DataUpdateCoordinator[dict]):
             "solar": self.config.get("solar"), "grid_export": self.config.get("grid_export"),
             "pv_charge": self.config.get("pv_charge"),
             "battery_export": self.config.get("battery_export"),
-            "price": self.config["price"],
-            "export_price": self.config.get("export_price"),
+            "price": import_sensor,
+            "export_price": self.export_sensor,
         }
         values = {
             key: self._read_state(entity, price=key in ("price", "export_price"))
             if entity else None
             for key, entity in keys.items()
         }
-        missing = [key for key in ("battery_charge", "battery_discharge", "grid_import", "price") if values[key] is None]
+        if custom and tariffs["import_mode"] != "sensor":
+            values["price"] = custom_import_rate(tariffs, now)
+        required = ("battery_charge", "battery_discharge", "grid_import")
+        missing = [key for key in required if values[key] is None]
         if missing:
             raise UpdateFailed(f"Sensors unavailable or non-numeric: {', '.join(missing)}")
 
         price = values["price"]
+        # The tariff at both ends must match before we price a managed interval.
+        # Meter totals cannot tell how the energy was split across a switch.
+        price_fields = (*CUSTOM_RATES, "import_mode", "import_sensor", "export_sensor",
+                        "off_peak_start", "off_peak_end", "off_peak_weekends") if custom else (
+            "price", "export_price", *(tibber.rate_defaults if tibber else ()),
+        )
+        pricing_key = (json.dumps([contract_id, supplier, *(tariffs.get(key) for key in price_fields)])
+                       if active is not None and price is not None else None)
+        same_pricing = pricing_key is not None and pricing_key == self.last_pricing_key
+        price_interval = not managed or same_pricing
+        self.last_pricing_key = pricing_key
+        import_value = price if price is not None and price_interval else 0.0
         efficiency = float(self.config.get("round_trip_efficiency", 0.9))
         deltas: dict[str, float] = {}
         for key in (
@@ -112,10 +141,13 @@ class JackerySavingsCoordinator(DataUpdateCoordinator[dict]):
 
         if keys["export_price"]:
             rate = ExportRate(values["export_price"], "sensor")
+        elif custom:
+            value = tariffs.get("export_rate")
+            rate = ExportRate(value, "custom_vast" if value is not None else "geen_tarief")
+        elif tibber is not None and price is not None:
+            rate = tibber.estimate_export_rate(day, price, tariffs)
         else:
-            rate = self.supplier_profile.estimate_export_rate(
-                now.date(), price, self.contract_rates
-            )
+            rate = ExportRate(None, "geen_tarief")
 
         grid_charge = deltas.get("battery_charge", 0.0)
         pv_charge = deltas.get("pv_charge", 0.0)
@@ -128,23 +160,25 @@ class JackerySavingsCoordinator(DataUpdateCoordinator[dict]):
         remaining_solar = solar - solar_to_battery
         solar_export = min(remaining_solar, max(0.0, export - battery_export))
         direct_solar = remaining_solar - solar_export
-        monetary_export_rate = rate.value if rate.value is not None else 0.0
+        monetary_export_rate = rate.value if rate.value is not None and price_interval else 0.0
         export_value = solar_export * monetary_export_rate
         pv_transfer_value = solar_to_battery * monetary_export_rate
         battery_pv_cost = pv_transfer_value if keys["solar"] else pv_charge * monetary_export_rate
         increments = {
             "battery_charge_kwh": grid_charge + pv_charge,
             "battery_discharge_kwh": home_discharge + battery_export,
-            "battery_charge_cost": grid_charge * price + battery_pv_cost,
-            "battery_discharge_value": home_discharge * price + battery_export * monetary_export_rate,
-            "unpriced_export_kwh": export if rate.value is None else 0.0,
+            "battery_charge_cost": grid_charge * import_value + battery_pv_cost,
+            "battery_discharge_value": home_discharge * import_value + battery_export * monetary_export_rate,
+            "unpriced_export_kwh": export if rate.value is None or not price_interval else 0.0,
+            "unpriced_import_kwh": deltas.get("grid_import", 0.0)
+            if price is None or not price_interval else 0.0,
             "grid_import_kwh": deltas.get("grid_import", 0.0),
             "grid_export_kwh": export,
             "solar_generation_kwh": solar,
             "solar_direct_kwh": direct_solar,
             "solar_export_value": export_value,
             "solar_to_battery_value": pv_transfer_value,
-            "solar_savings": direct_solar * price + export_value + pv_transfer_value,
+            "solar_savings": direct_solar * import_value + export_value + pv_transfer_value,
         }
         for key, increment in increments.items():
             self.totals[key] = self.totals.get(key, 0.0) + increment
@@ -159,13 +193,27 @@ class JackerySavingsCoordinator(DataUpdateCoordinator[dict]):
         consecutive = 0 < elapsed <= 450
         battery_keys = ("battery_charge", "battery_discharge", "pv_charge", "battery_export")
         complete = all(key in deltas for key in battery_keys if keys[key])
-        priced = rate.value is not None or not (keys["pv_charge"] or keys["battery_export"])
+        priced = price is not None and price_interval and (
+            rate.value is not None or not (keys["pv_charge"] or keys["battery_export"])
+        )
+        if managed and LEGACY_ID not in self.contract_year_totals:
+            self.contract_year_totals[LEGACY_ID] = {
+                year: {key: values.get(key, 0.0) for key in ("grid_import_kwh", "grid_export_kwh")}
+                for year, values in self.periods.buckets["year"].items()
+            }
+        if (managed and contract_id is not None and contract_id == self.last_contract_id
+                and ("grid_import" in deltas or "grid_export" in deltas)):
+            years = self.contract_year_totals.setdefault(contract_id, {})
+            yearly = years.setdefault(str(day.year), {})
+            for key in ("grid_import_kwh", "grid_export_kwh"):
+                yearly[key] = yearly.get(key, 0.0) + increments[key]
+        self.last_contract_id = contract_id
         if deltas:
             self.periods.add(now, {
                 **increments,
                 "observed_seconds": elapsed if consecutive and complete and priced else 0,
             })
-        self.activity.add(now, price, deltas, self._read_soc(), consecutive and complete, previous_time)
+        self.activity.add(now, price if price_interval else None, deltas, self._read_soc(), consecutive and complete, previous_time)
         self.totals["last_updated"] = now.isoformat()
         self.totals["data_quality"] = "estimated"
         await self.store.async_save({
@@ -173,6 +221,9 @@ class JackerySavingsCoordinator(DataUpdateCoordinator[dict]):
             "totals": self.totals,
             "previous": self.previous,
             "previous_entities": self.previous_entities,
+            "last_pricing_key": self.last_pricing_key,
+            "last_contract_id": self.last_contract_id,
+            "contract_year_totals": self.contract_year_totals,
             "periods": self.periods.as_dict(),
             "activity": self.activity.as_dict(),
         })
@@ -181,13 +232,45 @@ class JackerySavingsCoordinator(DataUpdateCoordinator[dict]):
             "activity_started_on": self.activity.started_on,
             "recovered_spans": self.activity.recovered_spans,
         }
-        year = self.periods.buckets["year"].get("2026", {})
-        # These are observed totals, which may omit earlier months or outages.
+        years = self.periods.buckets["year"]
+        if managed and active:
+            years = self.contract_year_totals.get(active["id"], {})
+        year = years.get("2026", {})
         # Keep the indicative adjustment separate from monthly invoice accrual.
         excess_export = max(
             0.0, year.get("grid_export_kwh", 0.0) - year.get("grid_import_kwh", 0.0)
         )
-        correction_rate = self.supplier_profile.provisional_energy_tax_2026
+        correction_rate = tibber.provisional_energy_tax_2026 if tibber else None
+        contract_estimate = {}
+        metadata = {"id": None, "revision": revision}
+        if active is not None:
+            metadata.update({key: active[key] for key in ("id", "name", "start", "end", "supplier")})
+        if custom:
+            brackets = annual_export_brackets(tariffs.get("export_brackets", ""))
+            metadata.update(
+                supplier_name=tariffs.get("supplier_name", "").strip() or "Custom",
+                import_mode=tariffs["import_mode"],
+                off_peak_start=tariffs["off_peak_start"],
+                off_peak_end=tariffs["off_peak_end"],
+                off_peak_weekends=tariffs["off_peak_weekends"],
+                rates={key: tariffs.get(key) for key in CUSTOM_RATES},
+                annual_costs={key: tariffs.get(key) for key in CUSTOM_ANNUAL_COSTS},
+                export_brackets=[[upper if isfinite(upper) else None, cost] for upper, cost in brackets],
+            )
+            observed_export = years.get(str(day.year), {}).get("grid_export_kwh")
+            if brackets and values["grid_export"] is not None and observed_export is not None:
+                contract_estimate = {
+                    "observed_export": observed_export,
+                    "annual_export_cost": annual_export_cost(brackets, observed_export),
+                }
+        elif tibber is not None:
+            metadata.update(
+                supplier_name=tibber.name,
+                rates={key: tariffs[key] for key in tibber.rate_defaults},
+                vat_factor=VAT_FACTOR,
+                provisional_energy_tax_2026=correction_rate,
+            )
+        self.contract = metadata
         return {
             **self.totals,
             "current_price": price,
@@ -197,6 +280,7 @@ class JackerySavingsCoordinator(DataUpdateCoordinator[dict]):
             "billing_regime": "saldering" if now.date() < END_OF_SALDERING else "geen_saldering",
             "observed_tax_correction": excess_export * correction_rate
             if year and keys["grid_export"] and correction_rate is not None else None,
+            "contract_estimate": contract_estimate,
             "inputs_available": {key: value is not None for key, value in values.items()},
             "dashboard_periods": dashboard_periods,
             "battery_samples": self.activity.samples,

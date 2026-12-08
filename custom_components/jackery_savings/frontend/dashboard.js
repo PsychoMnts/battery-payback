@@ -2,13 +2,16 @@ import {
   batteryResult, dayLabel, energy, estimatePayback, money, monthLabel,
   renderActivity, renderComparison,
 } from "./insights.js";
+import { contractPeriod } from "./contracts.js";
 
 const rate = new Intl.NumberFormat("nl-NL", { maximumFractionDigits: 4, minimumFractionDigits: 2 });
+const customRate = new Intl.NumberFormat("nl-NL", { maximumFractionDigits: 5, minimumFractionDigits: 2 });
 
 const percent = new Intl.NumberFormat("nl-NL", { style: "percent", maximumFractionDigits: 1 });
 const exportSources = {
   tibber_saldering: "Tibber-voorschot 2026",
   tibber_beursprijs: "Tibber-beursprijs · schatting",
+  custom_vast: "Vaste vergoeding uit eigen contract",
   sensor: "Eigen terugleverprijssensor",
   geen_tarief: "Tarief ontbreekt",
 };
@@ -16,8 +19,8 @@ const periods = { day: "Dag", month: "Maand", year: "Jaar", all: "Sinds begin me
 const tabs = { overview: "Overzicht", analysis: "Analyse", payback: "Terugverdientijd", contract: "Contract" };
 const chartTitles = { day: "Per uur", month: "Per dag", year: "Per maand", all: "Per maand · laatste 24 maanden" };
 
-function formatRate(value) {
-  return Number.isFinite(value) ? `€ ${rate.format(value)}/kWh` : "—";
+function formatRate(value, custom = false) {
+  return Number.isFinite(value) ? `€ ${(custom ? customRate : rate).format(value)}/kWh` : "—";
 }
 
 function chartLabel(key, period, timeZone) {
@@ -346,14 +349,17 @@ class JackerySavingsPanel extends HTMLElement {
           </section>
         </div>
         <div class="stack" id="view-contract" hidden>
+          <battery-payback-contracts id="contract-manager" hidden></battery-payback-contracts>
           <section aria-labelledby="contract-title">
-            <h2 id="contract-title">Stroomcontract</h2>
+            <h2 id="contract-title">Actueel contract</h2>
+            <div class="info"><span>Contractnaam</span><strong id="contract-name">—</strong></div>
+            <div class="info"><span>Geldigheid</span><strong id="contract-period">—</strong></div>
             <div class="info"><span>Energieleverancier</span><strong id="contract-supplier">—</strong></div>
             <div class="info"><span>Regeling bij laatste meting</span><strong id="contract-regime">—</strong></div>
             <div class="info"><span>Afnameprijs nu</span><strong id="contract-import-price">—</strong></div>
             <div class="info"><span>Terugleverprijs nu</span><strong id="contract-export-price">—</strong></div>
             <div class="info"><span>Bron terugleverprijs</span><strong id="contract-export-source">—</strong></div>
-            <p class="note"><a class="settings-link" id="contract-settings">Leverancier en tarieven instellen</a></p>
+            <p class="note"><a class="settings-link" id="contract-settings">Sensoren en accu-instellingen</a></p>
           </section>
           <div class="dashboard-grid contract-details" data-contract-provider="tibber" hidden>
             <section aria-labelledby="contract-2026-title">
@@ -380,6 +386,33 @@ class JackerySavingsPanel extends HTMLElement {
               <div class="info"><span>Ingestelde energiebelasting incl. btw</span><strong data-contract-rate="energy_tax_2027">—</strong></div>
               <div class="info"><span>Ingestelde inkoopvergoeding incl. btw</span><strong data-contract-rate="purchase_fee_2027">—</strong></div>
               <p class="note"><a class="settings-link" href="https://support.tibber.com/hc/nl/articles/53156925897233-Salderen-vanaf-2027" target="_blank" rel="noopener noreferrer">Tibber over teruglevering vanaf 2027</a></p>
+            </section>
+          </div>
+          <div class="dashboard-grid contract-details" data-contract-provider="custom" hidden>
+            <section aria-labelledby="custom-rates-title">
+              <h2 id="custom-rates-title">Eigen tarieven</h2>
+              <div class="info"><span>Afnametarief</span><strong id="custom-import-mode"></strong></div>
+              <div class="info" data-custom-mode="single" hidden><span>Enkeltarief</span><strong data-contract-rate="single_rate">—</strong></div>
+              <div class="info" data-custom-mode="dual" hidden><span>Normaaltarief</span><strong data-contract-rate="peak_rate">—</strong></div>
+              <div class="info" data-custom-mode="dual" hidden><span>Daltarief</span><strong data-contract-rate="off_peak_rate">—</strong></div>
+              <div class="info" data-custom-mode="dual" hidden><span>Daluren</span><strong id="custom-off-peak"></strong></div>
+              <div class="info"><span>Vaste terugleverprijs</span><strong data-contract-rate="export_rate">—</strong></div>
+            </section>
+            <section aria-labelledby="custom-fixed-title">
+              <h2 id="custom-fixed-title">Vaste bedragen per jaar</h2>
+              <div class="info"><span>Vaste leveringskosten</span><strong data-annual-cost="annual_supply_cost">—</strong></div>
+              <div class="info"><span>Netbeheerkosten</span><strong data-annual-cost="annual_grid_cost">—</strong></div>
+              <div class="info"><span>Vermindering energiebelasting</span><strong data-annual-cost="annual_tax_credit">—</strong></div>
+            </section>
+            <section id="custom-bracket-section" aria-labelledby="custom-brackets-title" hidden>
+              <h2 id="custom-brackets-title">Vaste terugleverkosten</h2>
+              <div class="info"><span>Gemeten teruglevering bij dit contract dit jaar</span><strong id="custom-observed-export">—</strong></div>
+              <div class="info"><span>Jaarbedrag bij dit volume</span><strong id="custom-estimated-export-cost">—</strong></div>
+              <details class="note">
+                <summary>Alle staffels</summary>
+                <div id="custom-brackets"></div>
+              </details>
+              <p class="note">De indicatie gebruikt de beschikbare metingen van dit kalenderjaar. Voor de factuur is de afrekenperiode van je leverancier bepalend.</p>
             </section>
           </div>
           <section aria-labelledby="contract-accounting-title">
@@ -496,6 +529,7 @@ class JackerySavingsPanel extends HTMLElement {
       this.shadowRoot.querySelector(`[data-tab="${tab}"]`).setAttribute("aria-pressed", String(tab === this._tab));
     }
     if (this._tab === "contract") {
+      node("contract-manager").update(this._hass, this._entryId, `${attrs.contract?.revision}:${dashboard?.today}`);
       this._updateContract(attrs, online);
       return;
     }
@@ -573,8 +607,9 @@ class JackerySavingsPanel extends HTMLElement {
       ? (dashboard?.days ?? []).filter(([day]) => day.startsWith(month))
       : dashboard?.series?.[period] ?? [];
     this._renderChart(period, series, showSolar, timeZone);
-    show("import-price", online ? formatRate(attrs.current_price) : "—");
-    show("export-price", online ? formatRate(attrs.current_export_price) : "—");
+    const custom = attrs.contract?.supplier === "custom";
+    show("import-price", online ? formatRate(attrs.current_price, custom) : "—");
+    show("export-price", online ? formatRate(attrs.current_export_price, custom) : "—");
     show("export-source", online ? (exportSources[attrs.export_rate_source] ?? "—") : "—");
     const exportNotes = [];
     if (Number.isFinite(attrs.observed_tax_correction) && attrs.observed_tax_correction > 0) {
@@ -583,10 +618,14 @@ class JackerySavingsPanel extends HTMLElement {
     if (attrs.unpriced_export_kwh > 0) {
       exportNotes.push(`${energy.format(attrs.unpriced_export_kwh)} kWh teruglevering sinds de start heeft geen tarief gekregen.`);
     }
+    if (attrs.unpriced_import_kwh > 0) {
+      exportNotes.push(`${energy.format(attrs.unpriced_import_kwh)} kWh netafname sinds de start heeft geen tarief gekregen.`);
+    }
     const exportNote = this.shadowRoot.getElementById("export-note");
     exportNote.hidden = exportNotes.length === 0;
     exportNote.textContent = exportNotes.join(" ");
-    show("health", online ? "Beschikbaar" : "Wacht op meetdata");
+    const metersAvailable = available.battery_charge && available.battery_discharge && available.grid_import;
+    show("health", online ? "Beschikbaar" : metersAvailable ? "Tarief ontbreekt" : "Wacht op meetdata");
     show("last-measurement", displayDate(attrs.last_measurement, {
       dateStyle: "short", timeStyle: "short",
     }, timeZone));
@@ -600,26 +639,69 @@ class JackerySavingsPanel extends HTMLElement {
     const node = (id) => this.shadowRoot.getElementById(id);
     const show = (id, value) => { node(id).textContent = value; };
     const contract = attrs.contract;
+    const custom = contract?.supplier === "custom";
     const regimes = { saldering: "Met saldering", geen_saldering: "Zonder saldering" };
+    show("contract-name", contract?.name ?? "Geen actief contract");
+    show("contract-period", contract?.id ? contractPeriod(contract) : "—");
     show("contract-supplier", contract?.supplier_name ?? "—");
     show("contract-regime", regimes[attrs.billing_regime] ?? "—");
-    show("contract-import-price", online ? formatRate(attrs.current_price) : "—");
-    show("contract-export-price", online ? formatRate(attrs.current_export_price) : "—");
+    show("contract-import-price", online ? formatRate(attrs.current_price, custom) : "—");
+    show("contract-export-price", online ? formatRate(attrs.current_export_price, custom) : "—");
     const source = attrs.export_rate_source === "sensor" && !Number.isFinite(attrs.current_export_price)
       ? "Eigen terugleverprijssensor niet beschikbaar"
       : exportSources[attrs.export_rate_source];
     show("contract-export-source", online ? (source ?? "—") : "—");
     node("contract-settings").href = attrs.settings_url ?? "/config/integrations";
+    node("contract-settings").hidden = !this._hass?.user?.is_admin;
     for (const details of this.shadowRoot.querySelectorAll("[data-contract-provider]")) {
       details.hidden = details.dataset.contractProvider !== contract?.supplier;
     }
     for (const field of this.shadowRoot.querySelectorAll("[data-contract-rate]")) {
-      field.textContent = formatRate(contract?.rates?.[field.dataset.contractRate]);
+      field.textContent = formatRate(contract?.rates?.[field.dataset.contractRate], custom);
     }
     show("contract-tax-2026", formatRate(contract?.provisional_energy_tax_2026));
     show("contract-vat-factor", Number.isFinite(contract?.vat_factor) ? rate.format(contract.vat_factor) : "—");
     show("contract-correction", Number.isFinite(attrs.observed_tax_correction)
       ? money.format(attrs.observed_tax_correction) : "—");
+    if (custom) this._updateCustomContract(contract, attrs.contract_estimate);
+  }
+
+  _updateCustomContract(contract, estimate) {
+    const node = (id) => this.shadowRoot.getElementById(id);
+    const modes = { single: "Enkeltarief", dual: "Dubbeltarief", sensor: "Prijssensor" };
+    const formatMoney = (value) => Number.isFinite(value) ? money.format(value) : "—";
+    node("custom-import-mode").textContent = modes[contract.import_mode] ?? "—";
+    for (const row of this.shadowRoot.querySelectorAll("[data-custom-mode]")) {
+      row.hidden = row.dataset.customMode !== contract.import_mode;
+    }
+    node("custom-off-peak").textContent = `${contract.off_peak_start}–${contract.off_peak_end}${
+      contract.off_peak_weekends ? " en het hele weekend" : ""
+    }`;
+    for (const field of this.shadowRoot.querySelectorAll("[data-annual-cost]")) {
+      field.textContent = formatMoney(contract.annual_costs?.[field.dataset.annualCost]);
+    }
+    node("custom-observed-export").textContent = Number.isFinite(estimate?.observed_export)
+      ? `${energy.format(estimate.observed_export)} kWh` : "—";
+    node("custom-estimated-export-cost").textContent = formatMoney(estimate?.annual_export_cost);
+
+    const brackets = contract.export_brackets ?? [];
+    node("custom-bracket-section").hidden = brackets.length === 0;
+    const signature = JSON.stringify(brackets);
+    if (this._customBracketsSignature !== signature) {
+      this._customBracketsSignature = signature;
+      const rows = brackets.map(([upper, cost], index) => {
+        const row = document.createElement("div");
+        const label = document.createElement("span");
+        const amount = document.createElement("strong");
+        row.className = "info";
+        label.textContent = Number.isFinite(upper) ? `T/m ${energy.format(upper)} kWh`
+          : index ? `Meer dan ${energy.format(brackets[index - 1][0])} kWh` : "Elk volume";
+        amount.textContent = formatMoney(cost);
+        row.append(label, amount);
+        return row;
+      });
+      node("custom-brackets").replaceChildren(...rows);
+    }
   }
 
   _showSoc(node, boundary, timeZone) {

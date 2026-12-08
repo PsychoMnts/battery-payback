@@ -2,10 +2,16 @@
   "config": {
     "step": {
       "user": {
-        "title": "Battery Payback",
-        "description": "Select your energy supplier, cumulative energy meters in Wh or kWh, and an all-in electricity price sensor.",
+        "title": "Electricity contract",
+        "description": "Choose Tibber or select Custom to enter your own electricity rates.",
         "data": {
-          "energy_supplier": "Energy supplier",
+          "energy_supplier": "Energy supplier"
+        }
+      },
+      "meters": {
+        "title": "Battery Payback",
+        "description": "Select cumulative energy meters in Wh or kWh and enter your battery settings.",
+        "data": {
           "battery_charge": "Battery charging from grid / AC",
           "battery_discharge": "Battery discharge to home / AC",
           "grid_import": "Grid import · cumulative meter reading",
@@ -37,10 +43,43 @@
           "battery_purchase_cost": "Enter net battery purchase and installation costs, excluding solar costs.",
           "battery_purchase_date": "First day the battery could save money. Used for payback."
         }
+      },
+      "custom": {
+        "title": "Custom electricity contract",
+        "description": "Use the amounts from your own tariff sheet. Leave unknown optional amounts blank.",
+        "data": {
+          "supplier_name": "Energy supplier name",
+          "import_mode": "Import rate type",
+          "single_rate": "Single · all-in per kWh",
+          "peak_rate": "Peak · all-in per kWh",
+          "off_peak_rate": "Off-peak · all-in per kWh",
+          "off_peak_start": "Off-peak starts (HH:MM)",
+          "off_peak_end": "Off-peak ends (HH:MM)",
+          "off_peak_weekends": "Off-peak all weekend",
+          "import_sensor": "All-in import price sensor",
+          "export_rate": "Fixed export rate per kWh",
+          "export_sensor": "Net export price sensor",
+          "annual_supply_cost": "Annual supply charges",
+          "annual_grid_cost": "Annual grid charges",
+          "annual_tax_credit": "Annual energy tax credit",
+          "export_brackets": "Export charge brackets"
+        },
+        "data_description": {
+          "import_mode": "Use the import rate including energy tax and VAT. Only fields for the selected rate type apply.",
+          "off_peak_start": "Dual rate only. Use the times from your contract and meter region. The schedule uses the Home Assistant time zone and the selected weekly pattern.",
+          "export_rate": "Enter the export compensation per kWh including VAT where applicable. Use brackets for annual export charges.",
+          "export_sensor": "Optional. A configured sensor takes precedence over the fixed export rate.",
+          "annual_tax_credit": "Copy the signed amount from the tariff sheet. Annual amounts include VAT and are shown under Contract.",
+          "export_brackets": "Optional. One row per bracket: upper limit in kWh, a space, and the annual amount including VAT. For example, start with ‘5 0’ and end with ‘* 120.00’ for the open bracket. Omit thousands separators."
+        }
       }
     },
     "error": {
-      "duplicate_meter": "Choose a separate meter for each energy flow."
+      "duplicate_meter": "Choose a separate meter for each energy flow.",
+      "required_tariff": "Enter this field for the selected rate type.",
+      "invalid_tariff": "Enter a valid amount.",
+      "invalid_time": "Use different start and end times in HH:MM format.",
+      "invalid_brackets": "Use increasing upper limits and end with * and the final annual amount."
     },
     "abort": {
       "already_configured": "The analyser is already configured."
@@ -49,10 +88,16 @@
   "options": {
     "step": {
       "init": {
-        "title": "Battery Payback",
-        "description": "Select your energy supplier, cumulative energy meters in Wh or kWh, and an all-in electricity price sensor.",
+        "title": "Electricity contract",
+        "description": "Choose Tibber or select Custom to enter your own electricity rates.",
         "data": {
-          "energy_supplier": "Energy supplier",
+          "energy_supplier": "Energy supplier"
+        }
+      },
+      "meters": {
+        "title": "Battery Payback",
+        "description": "Select cumulative energy meters in Wh or kWh and enter your battery settings.",
+        "data": {
           "battery_charge": "Battery charging from grid / AC",
           "battery_discharge": "Battery discharge to home / AC",
           "grid_import": "Grid import · cumulative meter reading",
@@ -84,10 +129,52 @@
           "battery_purchase_cost": "Enter net battery purchase and installation costs, excluding solar costs.",
           "battery_purchase_date": "First day the battery could save money. Used for payback."
         }
+      },
+      "custom": {
+        "title": "Custom electricity contract",
+        "description": "Use the amounts from your own tariff sheet. Leave unknown optional amounts blank.",
+        "data": {
+          "supplier_name": "Energy supplier name",
+          "import_mode": "Import rate type",
+          "single_rate": "Single · all-in per kWh",
+          "peak_rate": "Peak · all-in per kWh",
+          "off_peak_rate": "Off-peak · all-in per kWh",
+          "off_peak_start": "Off-peak starts (HH:MM)",
+          "off_peak_end": "Off-peak ends (HH:MM)",
+          "off_peak_weekends": "Off-peak all weekend",
+          "import_sensor": "All-in import price sensor",
+          "export_rate": "Fixed export rate per kWh",
+          "export_sensor": "Net export price sensor",
+          "annual_supply_cost": "Annual supply charges",
+          "annual_grid_cost": "Annual grid charges",
+          "annual_tax_credit": "Annual energy tax credit",
+          "export_brackets": "Export charge brackets"
+        },
+        "data_description": {
+          "import_mode": "Use the import rate including energy tax and VAT. Only fields for the selected rate type apply.",
+          "off_peak_start": "Dual rate only. Use the times from your contract and meter region. The schedule uses the Home Assistant time zone and the selected weekly pattern.",
+          "export_rate": "Enter the export compensation per kWh including VAT where applicable. Use brackets for annual export charges.",
+          "export_sensor": "Optional. A configured sensor takes precedence over the fixed export rate.",
+          "annual_tax_credit": "Copy the signed amount from the tariff sheet. Annual amounts include VAT and are shown under Contract.",
+          "export_brackets": "Optional. One row per bracket: upper limit in kWh, a space, and the annual amount including VAT. For example, start with ‘5 0’ and end with ‘* 120.00’ for the open bracket. Omit thousands separators."
+        }
       }
     },
     "error": {
-      "duplicate_meter": "Choose a separate meter for each energy flow."
+      "duplicate_meter": "Choose a separate meter for each energy flow.",
+      "required_tariff": "Enter this field for the selected rate type.",
+      "invalid_tariff": "Enter a valid amount.",
+      "invalid_time": "Use different start and end times in HH:MM format.",
+      "invalid_brackets": "Use increasing upper limits and end with * and the final annual amount."
+    }
+  },
+  "selector": {
+    "custom_import_mode": {
+      "options": {
+        "single": "Single rate",
+        "dual": "Peak and off-peak rates",
+        "sensor": "Price sensor"
+      }
     }
   }
 }

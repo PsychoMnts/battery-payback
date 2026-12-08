@@ -170,7 +170,7 @@ export function renderActivity(canvas, detail, points, sources, timeZone) {
     };
   });
 
-  const rates = intervals.map(({ price }) => price);
+  const rates = intervals.map(({ price }) => price).filter(Number.isFinite);
   const minPrice = Math.min(0, ...rates);
   const maxPrice = Math.max(0, ...rates);
   const maxEnergy = Math.max(0.01, ...intervals.map(({ state, charged, discharged }) =>
@@ -239,10 +239,16 @@ export function renderActivity(canvas, detail, points, sources, timeZone) {
     ctx.lineWidth = 2;
     ctx.lineJoin = "round";
     ctx.beginPath();
+    let previousPriced = false;
     for (const { start, end, price, contiguous } of intervals) {
+      if (!Number.isFinite(price)) {
+        previousPriced = false;
+        continue;
+      }
       const y = priceY(price);
-      if (!contiguous) ctx.moveTo(x(start), y);
+      if (!contiguous || !previousPriced) ctx.moveTo(x(start), y);
       ctx.lineTo(x(end), y);
+      previousPriced = true;
     }
     ctx.stroke();
 
@@ -274,7 +280,7 @@ export function renderActivity(canvas, detail, points, sources, timeZone) {
     const text = [
       clock.format(times[index]),
       activity[intervals[index].state][0],
-      `Tarief ${priceLabel(price)} €/kWh`,
+      Number.isFinite(price) ? `Tarief ${priceLabel(price)} €/kWh` : "Tarief ontbreekt",
       `Net/AC ${digits(grid)}`,
       `PV ${digits(pv)}`,
       `Naar woning ${digits(home)}`,

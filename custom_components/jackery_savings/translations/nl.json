@@ -2,10 +2,16 @@
   "config": {
     "step": {
       "user": {
-        "title": "Battery Payback",
-        "description": "Kies je energieleverancier, oplopende energietellers in Wh of kWh en een all-in stroomprijssensor.",
+        "title": "Stroomcontract",
+        "description": "Kies Tibber of voer met Custom de tarieven uit je eigen stroomcontract in.",
         "data": {
-          "energy_supplier": "Energieleverancier",
+          "energy_supplier": "Energieleverancier"
+        }
+      },
+      "meters": {
+        "title": "Battery Payback",
+        "description": "Kies oplopende energietellers in Wh of kWh en vul de instellingen voor je accu in.",
+        "data": {
           "battery_charge": "Accu laden uit net / AC",
           "battery_discharge": "Accu ontladen naar woning / AC",
           "grid_import": "Netafname · cumulatieve meterstand",
@@ -37,10 +43,43 @@
           "battery_purchase_cost": "Vul de netto aankoop- en installatiekosten van de accu in. Laat kosten voor zonnepanelen weg.",
           "battery_purchase_date": "Vanaf welke dag kon de accu besparen? Nodig voor de terugverdientijd."
         }
+      },
+      "custom": {
+        "title": "Eigen stroomcontract",
+        "description": "Gebruik de bedragen uit je eigen tariefblad. Laat optionele bedragen leeg als ze onbekend zijn.",
+        "data": {
+          "supplier_name": "Naam energieleverancier",
+          "import_mode": "Type afnametarief",
+          "single_rate": "Enkel · all-in per kWh",
+          "peak_rate": "Normaal · all-in per kWh",
+          "off_peak_rate": "Dal · all-in per kWh",
+          "off_peak_start": "Daltarief vanaf (UU:MM)",
+          "off_peak_end": "Daltarief tot (UU:MM)",
+          "off_peak_weekends": "Daltarief het hele weekend",
+          "import_sensor": "Sensor all-in afnameprijs",
+          "export_rate": "Vaste terugleverprijs per kWh",
+          "export_sensor": "Sensor netto terugleverprijs",
+          "annual_supply_cost": "Vaste leveringskosten per jaar",
+          "annual_grid_cost": "Netbeheerkosten per jaar",
+          "annual_tax_credit": "Vermindering energiebelasting per jaar",
+          "export_brackets": "Staffels vaste terugleverkosten"
+        },
+        "data_description": {
+          "import_mode": "Vul de afnameprijs in inclusief energiebelasting en btw. Alleen de velden voor het gekozen tarieftype worden gebruikt.",
+          "off_peak_start": "Alleen bij dubbeltarief. Pas de tijden aan je contract en meterregio aan. Het schema gebruikt de Home Assistant-tijdzone en volgt het ingestelde weekpatroon.",
+          "export_rate": "Vul de vergoeding per kWh in inclusief btw waar van toepassing. Vaste terugleverkosten voer je in bij de staffels.",
+          "export_sensor": "Optioneel. Een gekoppelde sensor heeft voorrang op het vaste teruglevertarief.",
+          "annual_tax_credit": "Neem het bedrag met het teken uit het tariefblad over. Jaarbedragen zijn inclusief btw en worden getoond bij Contract.",
+          "export_brackets": "Optioneel. Eén regel per staffel: bovengrens in kWh, spatie, jaarbedrag inclusief btw. Begin bijvoorbeeld met ‘5 0’ en eindig met ‘* 120,00’ voor de open staffel. Gebruik geen duizendtallenpunten."
+        }
       }
     },
     "error": {
-      "duplicate_meter": "Kies voor elke energiestroom een aparte teller."
+      "duplicate_meter": "Kies voor elke energiestroom een aparte teller.",
+      "required_tariff": "Vul dit veld in voor het gekozen tarieftype.",
+      "invalid_tariff": "Vul een geldig bedrag in.",
+      "invalid_time": "Gebruik verschillende begin- en eindtijden in het formaat UU:MM.",
+      "invalid_brackets": "Gebruik oplopende bovengrenzen en sluit af met een * en het laatste jaarbedrag."
     },
     "abort": {
       "already_configured": "Deze analyser is al ingesteld."
@@ -49,10 +88,16 @@
   "options": {
     "step": {
       "init": {
-        "title": "Battery Payback",
-        "description": "Kies je energieleverancier, oplopende energietellers in Wh of kWh en een all-in stroomprijssensor.",
+        "title": "Stroomcontract",
+        "description": "Kies Tibber of voer met Custom de tarieven uit je eigen stroomcontract in.",
         "data": {
-          "energy_supplier": "Energieleverancier",
+          "energy_supplier": "Energieleverancier"
+        }
+      },
+      "meters": {
+        "title": "Battery Payback",
+        "description": "Kies oplopende energietellers in Wh of kWh en vul de instellingen voor je accu in.",
+        "data": {
           "battery_charge": "Accu laden uit net / AC",
           "battery_discharge": "Accu ontladen naar woning / AC",
           "grid_import": "Netafname · cumulatieve meterstand",
@@ -84,10 +129,52 @@
           "battery_purchase_cost": "Vul de netto aankoop- en installatiekosten van de accu in. Laat kosten voor zonnepanelen weg.",
           "battery_purchase_date": "Vanaf welke dag kon de accu besparen? Nodig voor de terugverdientijd."
         }
+      },
+      "custom": {
+        "title": "Eigen stroomcontract",
+        "description": "Gebruik de bedragen uit je eigen tariefblad. Laat optionele bedragen leeg als ze onbekend zijn.",
+        "data": {
+          "supplier_name": "Naam energieleverancier",
+          "import_mode": "Type afnametarief",
+          "single_rate": "Enkel · all-in per kWh",
+          "peak_rate": "Normaal · all-in per kWh",
+          "off_peak_rate": "Dal · all-in per kWh",
+          "off_peak_start": "Daltarief vanaf (UU:MM)",
+          "off_peak_end": "Daltarief tot (UU:MM)",
+          "off_peak_weekends": "Daltarief het hele weekend",
+          "import_sensor": "Sensor all-in afnameprijs",
+          "export_rate": "Vaste terugleverprijs per kWh",
+          "export_sensor": "Sensor netto terugleverprijs",
+          "annual_supply_cost": "Vaste leveringskosten per jaar",
+          "annual_grid_cost": "Netbeheerkosten per jaar",
+          "annual_tax_credit": "Vermindering energiebelasting per jaar",
+          "export_brackets": "Staffels vaste terugleverkosten"
+        },
+        "data_description": {
+          "import_mode": "Vul de afnameprijs in inclusief energiebelasting en btw. Alleen de velden voor het gekozen tarieftype worden gebruikt.",
+          "off_peak_start": "Alleen bij dubbeltarief. Pas de tijden aan je contract en meterregio aan. Het schema gebruikt de Home Assistant-tijdzone en volgt het ingestelde weekpatroon.",
+          "export_rate": "Vul de vergoeding per kWh in inclusief btw waar van toepassing. Vaste terugleverkosten voer je in bij de staffels.",
+          "export_sensor": "Optioneel. Een gekoppelde sensor heeft voorrang op het vaste teruglevertarief.",
+          "annual_tax_credit": "Neem het bedrag met het teken uit het tariefblad over. Jaarbedragen zijn inclusief btw en worden getoond bij Contract.",
+          "export_brackets": "Optioneel. Eén regel per staffel: bovengrens in kWh, spatie, jaarbedrag inclusief btw. Begin bijvoorbeeld met ‘5 0’ en eindig met ‘* 120,00’ voor de open staffel. Gebruik geen duizendtallenpunten."
+        }
       }
     },
     "error": {
-      "duplicate_meter": "Kies voor elke energiestroom een aparte teller."
+      "duplicate_meter": "Kies voor elke energiestroom een aparte teller.",
+      "required_tariff": "Vul dit veld in voor het gekozen tarieftype.",
+      "invalid_tariff": "Vul een geldig bedrag in.",
+      "invalid_time": "Gebruik verschillende begin- en eindtijden in het formaat UU:MM.",
+      "invalid_brackets": "Gebruik oplopende bovengrenzen en sluit af met een * en het laatste jaarbedrag."
+    }
+  },
+  "selector": {
+    "custom_import_mode": {
+      "options": {
+        "single": "Enkeltarief",
+        "dual": "Normaal- en daltarief",
+        "sensor": "Prijssensor"
+      }
     }
   }
 }

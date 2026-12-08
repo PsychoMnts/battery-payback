@@ -1,4 +1,4 @@
-"""Register the bundled read-only Home Assistant panel."""
+"""Register the bundled Home Assistant panel."""
 
 from pathlib import Path
 
@@ -20,7 +20,7 @@ async def async_register_assets(hass: HomeAssistant) -> None:
             StaticPathConfig(
                 f"/jackery_savings_assets/{name}", str(frontend / name), cache_headers=False
             )
-            for name in ("dashboard.js", "insights.js")
+            for name in ("dashboard.js", "insights.js", "contracts.js")
         ]
     )
 

@@ -8,21 +8,32 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
 from .const import DOMAIN, INTEGRATION_NAME, PLATFORMS
+from .contract_api import async_register_contract_api
+from .contracts import ContractSchedule
 from .coordinator import JackerySavingsCoordinator
 from .dashboard import PANEL_PATH, async_register_assets, async_register_dashboard
 
 _LOGGER = logging.getLogger(__name__)
+_SCHEDULES = f"{DOMAIN}_contract_schedules"
 
 
 async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     """Set up the bundled dashboard assets."""
+    async_register_contract_api(hass)
     await async_register_assets(hass)
     return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up a configured entry."""
-    coordinator = JackerySavingsCoordinator(hass, entry)
+    schedules = hass.data.setdefault(_SCHEDULES, {})
+    schedule = schedules.get(entry.entry_id)
+    config = {**entry.data, **entry.options}
+    if schedule is None:
+        schedule = schedules[entry.entry_id] = ContractSchedule(hass, entry.entry_id, config)
+    else:
+        await schedule.async_configure(config)
+    coordinator = JackerySavingsCoordinator(hass, entry, schedule)
     await coordinator.async_config_entry_first_refresh()
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
@@ -47,3 +58,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if unload_ok := await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
         hass.data[DOMAIN].pop(entry.entry_id)
     return unload_ok
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    hass.data.get(_SCHEDULES, {}).pop(entry.entry_id, None)

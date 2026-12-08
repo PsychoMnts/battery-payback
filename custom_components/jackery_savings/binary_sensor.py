@@ -29,15 +29,20 @@ class InputHealth(CoordinatorEntity, BinarySensorEntity):
             "jackery_savings_metric": "input_health",
             "inputs_available": data.get("inputs_available", {}),
             "inputs_configured": {
-                key: bool(self.coordinator.config.get(key))
-                for key in ("solar", "grid_export", "export_price", "pv_charge", "battery_export", "battery_soc")
+                **{
+                    key: bool(self.coordinator.config.get(key))
+                    for key in ("solar", "grid_export", "pv_charge", "battery_export", "battery_soc")
+                },
+                "export_price": bool(self.coordinator.export_sensor),
             },
             "accounting_quality": data.get("data_quality"),
             "contract": self.coordinator.contract,
+            "contract_estimate": data.get("contract_estimate"),
             "billing_regime": data.get("billing_regime"),
             "current_price": data.get("current_price"),
             "export_rate_source": data.get("export_rate_source"),
             "observed_tax_correction": data.get("observed_tax_correction"),
+            "unpriced_import_kwh": data.get("unpriced_import_kwh"),
             "unpriced_export_kwh": data.get("unpriced_export_kwh"),
             "current_export_price": data.get("current_export_price"),
             "dashboard_periods": data.get("dashboard_periods"),

@@ -13,7 +13,7 @@ Battery Payback volgt hoeveel je thuisaccu netto oplevert en wanneer je de aansc
 - **Overzicht** toont de dagscore voor vandaag en de bijdrage van accu en zonnepanelen. Kies **Dag**, **Maand**, **Jaar** of **Sinds begin meting**. De kaarten tonen ook het eerste en laatste gemeten SOC binnen de gekozen periode.
 - **Analyse** combineert de laad- en ontlaadtijdlijn met het inkooptarief. Kies een meetdag en selecteer een punt met je muis of de pijltjestoetsen. De tabel vergelijkt de gekozen maand met de vorige maand en dezelfde maand een jaar eerder, in euro’s en kWh.
 - **Terugverdientijd** vergelijkt jouw aanschaf- en installatiekosten met het geboekte accuresultaat. Vul de kosten en startdatum in bij de opties van de integratie. Je kunt apart aanvinken dat de prognose ook ontbrekende dagen schat.
-- **Contract** toont je energieleverancier, actuele tarieven en de bron van je terugleverprijs. Je ziet de formules met de ingestelde tariefcomponenten en wat er verandert als salderen stopt op 1 januari 2027.
+- **Contract** toont je huidige tarieven en laat beheerders meerdere contracten bewaren en plannen. Voor Tibber zie je de tariefformules rond het einde van salderen. Voor een eigen contract zie je je ingevoerde tarieven, jaarbedragen en terugleverstaffels.
 
 ![Analyse met tijdlijn van de accu, stroomprijs en vergelijking per maand](docs/images/jackery-dashboard-analyse-v0.5.png)
 
@@ -37,7 +37,7 @@ Het dashboard wordt als eigen paneel meegeleverd. Je hoeft geen Lovelace-dashboa
 
 ## Sensoren kiezen
 
-Voeg **Battery Payback** toe in **Instellingen → Apparaten & diensten**. Kies bij de installatie of in de opties van de integratie je **energieleverancier**. Tibber is momenteel de enige optie en de standaard voor bestaande configuraties. Gebruik voor energiestromen oplopende tellers in Wh of kWh. Gebruik bij een sensor in W een [Home Assistant-integratiehelper](https://www.home-assistant.io/docs/energy/faq/#using-a-power-sensor-or-a-flow-rate-sensor) om er een energieteller van te maken.
+Voeg **Battery Payback** toe in **Instellingen → Apparaten & diensten**. Kies bij de installatie of in de opties van de integratie **Tibber** of **Custom**. Bestaande configuraties gebruiken standaard Tibber. Gebruik voor energiestromen oplopende tellers in Wh of kWh. Gebruik bij een sensor in W een [Home Assistant-integratiehelper](https://www.home-assistant.io/docs/energy/faq/#using-a-power-sensor-or-a-flow-rate-sensor) om er een energieteller van te maken.
 
 | Veld | Sensor |
 | --- | --- |
@@ -56,6 +56,20 @@ Voeg **Battery Payback** toe in **Instellingen → Apparaten & diensten**. Kies 
 De Pulse meet wat de meterkast passeert. De teruglevermeter bevat daarom alleen stroom die daadwerkelijk het net op gaat. Voor totale opwek heb je de meter van je omvormer nodig. **Load** was het veld voor het huishoudelijk stroomverbruik. Het werd niet gebruikt in de berekening en is uit het formulier gehaald.
 
 De analyser controleert elke vijf minuten de verschillen tussen opeenvolgende meterstanden. De Tibber-toepassing geeft hiermee een schatting. Voor een exacte vergelijking met de factuur moeten prijs en energie aan hetzelfde kwartier worden gekoppeld, met de meetwaarden die Tibber voor de afrekening gebruikt.
+
+## Stroomcontracten beheren
+
+Open **Battery Payback → Contract → Nieuw contract**. Geef het contract een naam en kies **Tibber** of **Custom**. Een bestaand contract verschijnt automatisch in de lijst. Met **Opvolger plannen** maak je een volgend contract aan en kun je het vorige op de dag vóór de start laten eindigen.
+
+De startdatum geldt vanaf middernacht in de tijdzone van Home Assistant. De einddatum telt mee. Zonder einddatum loopt een contract door. Zonder startdatum bewaar je een nieuw contract als concept. Er kan per dag één contract gelden. Geplande contracten gaan automatisch in en verlopen contracten vind je terug in het archief.
+
+Opgeslagen eurobedragen blijven behouden. In een periode zonder actief contract blijft de integratie kWh meten. Een meetinterval dat over een contractwissel valt, behoudt zijn kWh en krijgt geen prijs omdat de meterstanden geen uitsplitsing per contract geven. De nieuwe tarieven gelden vanaf het eerste volledige meetinterval onder het nieuwe contract.
+
+Voor **Custom** kies je een enkeltarief, normaal- en daltarief of een all-in prijssensor. Gebruik tarieven per kWh inclusief energiebelasting en btw. Bij dubbeltarief gelden de ingestelde daluren in de Home Assistant-tijdzone met optioneel het hele weekend als dalperiode. Voor een afwijkende kalender, bijvoorbeeld met aparte feestdagen, kun je een prijssensor gebruiken die dat schema al volgt.
+
+Vul je terugleververgoeding per kWh in of koppel een netto terugleverprijssensor. Een gekoppelde sensor heeft voorrang. Voor vaste terugleverkosten voer je per regel een bovengrens in kWh en een jaarbedrag inclusief btw in, gescheiden door een spatie. Gebruik oplopende bovengrenzen en sluit af met `*` als bovengrens voor de laatste staffel. Voer bijvoorbeeld `1000 40,00` in voor € 40 per jaar tot en met 1.000 kWh.
+
+De staffelindicatie gebruikt het gemeten teruglevervolume onder het actieve contract in het huidige kalenderjaar en toont het jaarbedrag dat bij dat volume hoort. De werkelijke kosten volgen de afrekenperiode van je leverancier. Vaste bedragen, terugleverkosten op basis van staffels en saldering op de factuur vallen buiten de geschatte accu- en zonnebesparing. De ingevoerde tarieven gelden voor nieuwe meetintervallen.
 
 ## Uitkomsten
 
@@ -88,8 +102,8 @@ De automatische check in deze versie controleert of de vereiste meetinput beschi
 Werk een bestaande Jackery Savings Analyser-installatie bij via Marketplace of HACS. Battery Payback gebruikt dezelfde integratie, sensoren en meetgeschiedenis.
 
 1. Open [Battery Payback in Home Assistant](https://my.home-assistant.io/redirect/hacs_repository/?owner=PsychoMnts&repository=battery-payback&category=integration). Hiermee open je de repository in Marketplace (Home Assistant 2026.11 en nieuwer) of HACS.
-2. Installeer versie **0.5.1**. Herstart Home Assistant als daarom wordt gevraagd.
-3. Ga naar **Instellingen → Apparaten & diensten → Integratie toevoegen** en zoek op **Battery Payback**. Kies je energiesensoren en Tibber-prijsentiteit.
+2. Selecteer de gewenste versie en installeer de integratie. Herstart Home Assistant als daarom wordt gevraagd.
+3. Ga naar **Instellingen → Apparaten & diensten → Integratie toevoegen** en zoek op **Battery Payback**. Kies je stroomcontract en energiesensoren.
 4. Open **Battery Payback** in de zijbalk. Zie [Dashboard openen](#dashboard-openen) als je het paneel niet ziet.
 
 Handmatig installeren kan ook. Download de broncode bij de [release](https://github.com/PsychoMnts/battery-payback/releases/latest), kopieer de volledige map `custom_components/jackery_savings` naar `<config>/custom_components/jackery_savings` en herstart Home Assistant. Volg daarna stap 3.

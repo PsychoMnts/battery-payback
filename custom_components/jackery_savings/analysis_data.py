@@ -28,7 +28,7 @@ class BatteryActivity:
         }
 
     def add(
-        self, now: datetime, price: float, deltas: dict[str, float],
+        self, now: datetime, price: float | None, deltas: dict[str, float],
         soc: float | None, consecutive: bool, previous: datetime | None,
     ) -> None:
         """Store interval energy only when consecutive readings are usable."""
@@ -47,7 +47,7 @@ class BatteryActivity:
             key in deltas for key in ("battery_charge", "battery_discharge")
         )
         self.samples.append([
-            stamp, round(price, 5),
+            stamp, round(price, 5) if price is not None else None,
             *[
                 round(deltas[key], 5) if known and key in deltas else None
                 for key in ("battery_charge", "pv_charge", "battery_discharge", "battery_export")
