@@ -163,7 +163,7 @@ class BatteryPaybackContracts extends HTMLElement {
 
   node(id) { return this.shadowRoot.getElementById(id); }
 
-  field(name) { return this.form.elements.namedItem(name); }
+  field(name) { return this.form.querySelector(`[name="${CSS.escape(name)}"]`); }
 
   update(hass, entryId, marker) {
     this.hass = hass;
@@ -266,10 +266,13 @@ class BatteryPaybackContracts extends HTMLElement {
     this.invoker = this.shadowRoot.activeElement;
     const archived = record?.status === "ended";
     this.form.reset();
-    for (const control of this.form.elements) control.disabled = archived;
-    this.node("cancel").disabled = false;
+    // Home Assistant's scoped custom-element polyfill can expose a non-iterable form.elements.
+    for (const control of this.form.querySelectorAll("input, select, textarea")) {
+      control.disabled = archived;
+    }
     this.node("cancel").textContent = archived ? "Sluiten" : "Annuleren";
     this.node("save").hidden = archived;
+    this.node("save").disabled = archived;
     this.node("editor-title").textContent = archived ? record.name
       : record ? "Contract bewerken" : predecessor ? "Opvolger plannen" : "Nieuw contract";
     const start = record?.start ?? (predecessor ? nextDay(predecessor.end || this.data.today) : "");
@@ -291,9 +294,11 @@ class BatteryPaybackContracts extends HTMLElement {
       : "Leeg laten om op te slaan als concept.";
     this.node("custom-extra").open = archived && ["export_brackets", "annual_supply_cost", "annual_grid_cost", "annual_tax_credit"]
       .some((key) => tariffs[key] != null && tariffs[key] !== "");
-    const options = Object.entries(this.hass.states).filter(([id, state]) =>
-      id.startsWith("sensor.") && ["eur/kwh", "€/kwh", "eur/mwh"].includes((state.attributes.unit_of_measurement ?? "").toLowerCase().replaceAll(" ", "")),
-    ).map(([id, state]) => {
+    const options = Object.entries(this.hass.states).filter(([id, state]) => {
+      const unit = state.attributes?.unit_of_measurement;
+      return id.startsWith("sensor.") && typeof unit === "string" &&
+        ["eur/kwh", "€/kwh", "eur/mwh"].includes(unit.toLowerCase().replaceAll(" ", ""));
+    }).map(([id, state]) => {
       const option = document.createElement("option");
       option.value = id;
       option.label = state.attributes.friendly_name ?? id;
