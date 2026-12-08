@@ -37,7 +37,7 @@ Het dashboard wordt als eigen paneel meegeleverd. Je hoeft geen Lovelace-dashboa
 
 ## Sensoren kiezen
 
-Voeg **Battery Payback** toe in **Instellingen → Apparaten & diensten**. Kies bij de installatie of in de opties van de integratie **Tibber** of **Custom**. Bestaande configuraties gebruiken standaard Tibber. Gebruik voor energiestromen oplopende tellers in Wh of kWh. Gebruik bij een sensor in W een [Home Assistant-integratiehelper](https://www.home-assistant.io/docs/energy/faq/#using-a-power-sensor-or-a-flow-rate-sensor) om er een energieteller van te maken.
+Open bij **Instellingen → Apparaten & diensten → Battery Payback** het tandwiel om sensoren en accu-instellingen aan te passen. De instellingen en het dashboard blijven toegankelijk als een meting uitvalt. Kies **Tibber** of **Custom** op het tabblad **Contract**. Gebruik voor energiestromen oplopende tellers in Wh of kWh. Gebruik bij een sensor in W een [Home Assistant-integratiehelper](https://www.home-assistant.io/docs/energy/faq/#using-a-power-sensor-or-a-flow-rate-sensor) om er een energieteller van te maken.
 
 | Veld | Sensor |
 | --- | --- |
@@ -103,8 +103,8 @@ Werk een bestaande Jackery Savings Analyser-installatie bij via Marketplace of H
 
 1. Open [Battery Payback in Home Assistant](https://my.home-assistant.io/redirect/hacs_repository/?owner=PsychoMnts&repository=battery-payback&category=integration). Hiermee open je de repository in Marketplace (Home Assistant 2026.11 en nieuwer) of HACS.
 2. Selecteer de gewenste versie en installeer de integratie. Herstart Home Assistant als daarom wordt gevraagd.
-3. Ga naar **Instellingen → Apparaten & diensten → Integratie toevoegen** en zoek op **Battery Payback**. Kies je stroomcontract en energiesensoren.
-4. Open **Battery Payback** in de zijbalk. Zie [Dashboard openen](#dashboard-openen) als je het paneel niet ziet.
+3. Ga naar **Instellingen → Apparaten & diensten → Integratie toevoegen** en zoek op **Battery Payback**. Kies je energiesensoren.
+4. Open **Battery Payback** in de zijbalk en stel onder **Contract** je stroomtarieven in. Zie [Dashboard openen](#dashboard-openen) als je het paneel niet ziet.
 
 Handmatig installeren kan ook. Download de broncode bij de [release](https://github.com/PsychoMnts/battery-payback/releases/latest), kopieer de volledige map `custom_components/jackery_savings` naar `<config>/custom_components/jackery_savings` en herstart Home Assistant. Volg daarna stap 3.
 

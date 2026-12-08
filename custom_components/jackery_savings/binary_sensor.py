@@ -28,6 +28,7 @@ class InputHealth(CoordinatorEntity, BinarySensorEntity):
             "jackery_savings_entry": self._entry_id,
             "jackery_savings_metric": "input_health",
             "inputs_available": data.get("inputs_available", {}),
+            "meter_issues": data.get("meter_issues", {}),
             "inputs_configured": {
                 **{
                     key: bool(self.coordinator.config.get(key))

@@ -17,6 +17,11 @@ const exportSources = {
 };
 const periods = { day: "Dag", month: "Maand", year: "Jaar", all: "Sinds begin meting" };
 const tabs = { overview: "Overzicht", analysis: "Analyse", payback: "Terugverdientijd", contract: "Contract" };
+const requiredMeterNames = {
+  battery_charge: "Accu laden",
+  battery_discharge: "Accu ontladen",
+  grid_import: "Netafname",
+};
 const chartTitles = { day: "Per uur", month: "Per dag", year: "Per maand", all: "Per maand · laatste 24 maanden" };
 
 function formatRate(value, custom = false) {
@@ -290,6 +295,10 @@ class JackerySavingsPanel extends HTMLElement {
             <h2><ha-icon icon="mdi:clipboard-pulse-outline" aria-hidden="true"></ha-icon>Meetkwaliteit</h2>
             <div class="info"><span>Verplichte meetinput</span><strong id="health">—</strong></div>
             <div class="info"><span>Laatste meting</span><strong id="last-measurement">—</strong></div>
+            <p class="note" id="meter-issue-note" hidden>
+              <span id="meter-issue-text"></span>
+              <a class="settings-link" id="meter-settings">Sensoren aanpassen</a>
+            </p>
             <p class="note">De eurobedragen zijn schattingen op basis van meetintervallen.</p>
           </section>
         </div>
@@ -625,7 +634,18 @@ class JackerySavingsPanel extends HTMLElement {
     exportNote.hidden = exportNotes.length === 0;
     exportNote.textContent = exportNotes.join(" ");
     const metersAvailable = available.battery_charge && available.battery_discharge && available.grid_import;
-    show("health", online ? "Beschikbaar" : metersAvailable ? "Tarief ontbreekt" : "Wacht op meetdata");
+    const meterIssues = Object.entries(attrs.meter_issues ?? {});
+    show("health", online ? "Beschikbaar" : metersAvailable ? "Tarief ontbreekt"
+      : meterIssues.length ? "Verwerking gepauzeerd" : "Wacht op meetdata");
+    const issueNote = node("meter-issue-note");
+    issueNote.hidden = !meterIssues.length;
+    if (meterIssues.length) {
+      const labels = meterIssues.map(([key, entity]) => entity ? `${requiredMeterNames[key]} (${entity})` : requiredMeterNames[key]);
+      show("meter-issue-text", `Geen geldige energiemeting voor ${labels.join(", ")}. `);
+      const settings = node("meter-settings");
+      settings.href = attrs.settings_url ?? "/config/integrations";
+      settings.hidden = !this._hass.user?.is_admin;
+    }
     show("last-measurement", displayDate(attrs.last_measurement, {
       dateStyle: "short", timeStyle: "short",
     }, timeZone));

@@ -19,15 +19,16 @@ TIBBER_RATES = SUPPLIER_PROFILES[DEFAULT_SUPPLIER].rate_defaults
 IMPORT_MODES = {"single": ("single_rate",), "dual": ("peak_rate", "off_peak_rate"), "sensor": ("import_sensor",)}
 
 
-def legacy_contract(config: dict) -> dict:
+def legacy_contract(config: dict) -> dict | None:
     """Represent the saved single contract without changing or copying its history."""
     supplier = config.get(CONF_ENERGY_SUPPLIER, DEFAULT_SUPPLIER)
-    if supplier == CUSTOM_SUPPLIER:
-        tariffs = config[CONF_CUSTOM_CONTRACT]
+    if supplier == CUSTOM_SUPPLIER and (tariffs := config.get(CONF_CUSTOM_CONTRACT)):
         name = tariffs.get("supplier_name", "").strip() or "Eigen contract"
-    else:
+    elif supplier in SUPPLIER_PROFILES and config.get(CONF_PRICE):
         name = SUPPLIER_PROFILES[supplier].name
         tariffs = tibber_defaults(config)
+    else:
+        return None
 
     return {"id": LEGACY_ID, "supplier": supplier, "name": name, "start": None, "end": None, "tariffs": tariffs}
 
@@ -157,7 +158,8 @@ class ContractSchedule:
         self.lock = Lock()
         self.loaded = False
         self.revision = 0
-        self.contracts = [legacy_contract(config)]
+        legacy = legacy_contract(config)
+        self.contracts = [legacy] if legacy is not None else []
         self.defaults = tibber_defaults(config)
 
     async def async_load(self) -> None:
@@ -174,7 +176,8 @@ class ContractSchedule:
         async with self.lock:
             self.defaults = tibber_defaults(config)
             if self.revision == 0:
-                self.contracts = [legacy_contract(config)]
+                legacy = legacy_contract(config)
+                self.contracts = [legacy] if legacy is not None else []
 
     def active(self, today: date) -> dict | None:
         return next((row for row in self.contracts if contract_status(row, today) == "active"), None)
