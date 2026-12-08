@@ -6,18 +6,18 @@ Battery Payback volgt hoeveel je thuisaccu netto oplevert en wanneer je de aansc
 
 ## Dashboard
 
-![Overzicht met dagscore, maandnavigatie en besparingen per bron](docs/images/jackery-dashboard-overzicht-v0.5.png)
+![Overzicht met dagscore, maandnavigatie en besparingen per bron](docs/images/battery-payback-overzicht-v0.7.png)
 
-*Voorbeeldgegevens uit versie 0.5.0, toen het dashboard nog Jackery Analyser heette. Het overzicht opent op de huidige maand. Blader met **Vorige maand** en **Volgende maand** door maanden met opgeslagen metingen.*
+*De schermafbeeldingen tonen Battery Payback 0.7.0 met fictieve meetgegevens en tarieven. Blader met **Vorige maand** en **Volgende maand** door maanden met opgeslagen metingen.*
 
 - **Overzicht** toont de dagscore voor vandaag en de bijdrage van accu en zonnepanelen. Kies **Dag**, **Maand**, **Jaar** of **Sinds begin meting**. De kaarten tonen ook het eerste en laatste gemeten SOC binnen de gekozen periode.
 - **Analyse** combineert de laad- en ontlaadtijdlijn met het inkooptarief. Kies een meetdag en selecteer een punt met je muis of de pijltjestoetsen. De tabel vergelijkt de gekozen maand met de vorige maand en dezelfde maand een jaar eerder, in euro’s en kWh.
 - **Terugverdientijd** vergelijkt jouw aanschaf- en installatiekosten met het geboekte accuresultaat. Vul de kosten en startdatum in bij de opties van de integratie. Je kunt apart aanvinken dat de prognose ook ontbrekende dagen schat.
 - **Contract** toont je huidige tarieven en laat beheerders meerdere contracten bewaren en plannen. Voor Tibber zie je de tariefformules rond het einde van salderen. Voor een eigen contract zie je je ingevoerde tarieven, jaarbedragen en terugleverstaffels.
 
-![Analyse met tijdlijn van de accu, stroomprijs en vergelijking per maand](docs/images/jackery-dashboard-analyse-v0.5.png)
+![Analyse met tijdlijn van de accu, stroomprijs en vergelijking per maand](docs/images/battery-payback-analyse-v0.7.png)
 
-![Terugverdientijd met aanschafkosten, geboekt accuresultaat en optionele historische schatting](docs/images/jackery-dashboard-terugverdientijd-v0.5.png)
+![Terugverdientijd met aanschafkosten, geboekt accuresultaat en optionele historische schatting](docs/images/battery-payback-terugverdientijd-v0.7.png)
 
 ### Meetgegevens en schattingen
 
@@ -41,7 +41,6 @@ Open bij **Instellingen → Apparaten & diensten → Battery Payback** het tandw
 
 | Veld | Sensor |
 | --- | --- |
-| Stroomprijs | Bij Tibber gebruik je **Electricity price** van de officiële Tibber-integratie, in EUR/kWh inclusief belastingen. |
 | Netafname | Tibber Pulse **Last meter consumption**. |
 | Teruglevering | Tibber Pulse **Last meter production**. |
 | Zonne-opwek | De totale energieteller van je omvormer of accu. Gebruik het totaal van jouw PV-installatie, zonder dezelfde opwek dubbel mee te tellen. |
@@ -49,7 +48,6 @@ Open bij **Instellingen → Apparaten & diensten → Battery Payback** het tandw
 | Accu ontladen naar woning / AC | De accuteller voor ontladen naar de AC-uitgang of huis. |
 | Zonnepanelen naar accu | Optioneel. Voeg de aparte teller toe als je zonnepanelen rechtstreeks op de accu zijn aangesloten. |
 | Accu naar net | Optioneel. Gebruik de aparte Jackery-teller voor export uit de accu als deze stroom ook op de Pulse-teruglevermeter terechtkomt. |
-| Eigen netto terugleverprijs | Optioneel. Laat leeg bij één Tibber-prijssensor. |
 | Acculaadniveau (SOC) | Optioneel. Kies het laadpercentage van je accu, bijvoorbeeld **Average SOC**. |
 | Aanschafkosten en startdatum | Optioneel. Vul alleen de accu en bijbehorende installatie in. |
 
@@ -59,17 +57,58 @@ De analyser controleert elke vijf minuten de verschillen tussen opeenvolgende me
 
 ## Stroomcontracten beheren
 
-Open **Battery Payback → Contract → Nieuw contract**. Geef het contract een naam en kies **Tibber** of **Custom**. Een bestaand contract verschijnt automatisch in de lijst. Met **Opvolger plannen** maak je een volgend contract aan en kun je het vorige op de dag vóór de start laten eindigen.
+Open **Battery Payback → Contract** als beheerder van Home Assistant. Een bestaand contract verschijnt automatisch onder **Mijn contracten**. Gebruik **Bewerken** om het te wijzigen of **Nieuw contract** om een contract toe te voegen.
 
-De startdatum geldt vanaf middernacht in de tijdzone van Home Assistant. De einddatum telt mee. Zonder einddatum loopt een contract door. Zonder startdatum bewaar je een nieuw contract als concept. Er kan per dag één contract gelden. Geplande contracten gaan automatisch in en verlopen contracten vind je terug in het archief.
+1. Geef het contract een herkenbare naam, bijvoorbeeld **Vast 2026**, en kies **Tibber** of **Custom**. Bij **Custom** kun je ook de naam van de leverancier invullen.
+2. Kies de startdatum en eventueel de einddatum. De start gaat in om middernacht in de tijdzone van Home Assistant en de einddatum telt mee. Met een lege einddatum loopt het contract door. Een nieuw contract zonder startdatum wordt opgeslagen als concept.
+3. Vul de tarieven of prijssensoren in en klik op **Contract opslaan**. Een contract met een toekomstige startdatum verschijnt bij **Geplande contracten**. Het gaat automatisch in op de startdatum.
+
+![Tabblad Contract met een actief contract, een geplande opvolger en het archief](docs/images/battery-payback-contract-v0.7.png)
+
+### Tarieven invullen
+
+| Type contract | Wat je invult |
+| --- | --- |
+| **Tibber** | Selecteer bij **All-in Tibber-stroomprijssensor** de sensor **Electricity price** van je Tibber-integratie, inclusief energiebelasting en btw. De bestaande Tibber-tariefformules zijn van toepassing. Controleer de tariefcomponenten aan de hand van je contract. Een eigen netto terugleverprijssensor is optioneel. |
+| **Custom · Enkeltarief** | Vul één afnameprijs in per kWh, inclusief energiebelasting en btw. Het voorbeeld gebruikt `0,28`. |
+| **Custom · Normaal en dal** | Vul beide all-in afnameprijzen per kWh in. Stel de begin- en eindtijd van het daltarief in en vink **Hele weekend daltarief** aan als dat bij je contract past. Voor een afwijkende kalender, bijvoorbeeld met aparte feestdagen, kun je een prijssensor gebruiken die dat schema al volgt. |
+| **Custom · Prijssensor** | Kies **Prijssensor** bij **Afnametarief** en selecteer de sensor die je actuele all-in afnameprijs levert. |
+
+Vul bij Custom de vergoeding per kWh in bij **Vaste terugleverprijs**, bijvoorbeeld `0,06`. Als je een **Netto terugleverprijssensor** koppelt, heeft die sensor voorrang. Geef bij een afrekening per kWh de netto vergoeding op. Bij € 0,06 vergoeding en € 0,02 kosten per kWh vul je bijvoorbeeld `0,04` in.
+
+### Voorbeeld met vaste terugleverkosten per staffel
+
+Open bij je Custom-contract **Bewerken → Vaste kosten en terugleverstaffels**. Gebruik de kolom met het **jaarbedrag inclusief btw** uit het tariefblad. Het voorbeeld hieronder is fictief.
+
+| Jaarlijkse teruglevering | Vaste kosten per jaar incl. btw | Regel in Battery Payback |
+| --- | ---: | --- |
+| Tot en met 5 kWh | € 0,00 | `5 0` |
+| Meer dan 5 t/m 1.000 kWh | € 40,00 | `1000 40,00` |
+| Meer dan 1.000 t/m 2.000 kWh | € 120,00 | `2000 120,00` |
+| Meer dan 2.000 kWh | € 250,00 | `* 250,00` |
+
+Plak deze regels in **Terugleverstaffels** en klik op **Contract opslaan**.
+
+```text
+5 0
+1000 40,00
+2000 120,00
+* 250,00
+```
+
+Voer per regel de **bovengrens in kWh**, een spatie en het jaarbedrag in. Gebruik oplopende grenzen, schrijf `1000` zonder duizendtallenpunt en zet `*` op de laatste regel voor alle volumes boven de vorige grens. Heb je geen vaste terugleverkosten, laat het veld dan leeg.
+
+![Custom-contractformulier met all-in afnameprijs, terugleververgoeding en vier ingevulde terugleverstaffels](docs/images/battery-payback-terugleverstaffels-v0.7.png)
+
+Bij **1.350 kWh** gemeten teruglevering geeft dit voorbeeld **€ 120,00 per jaar** aan. Het hele volume valt in die ene staffel. Precies **1.000 kWh** valt nog in de staffel van **€ 40,00 per jaar**. Koppel bij de sensorinstellingen je **Teruglevering**-teller om deze indicatie te zien.
+
+Het tabblad toont de vaste terugleverkosten naast je tarieven. De indicatie gebruikt wat Battery Payback onder het actieve contract in het lopende kalenderjaar heeft gemeten. Je leverancier rekent af volgens de eigen afrekenperiode. De jaarbedragen en staffelkosten vallen buiten de geschatte accu- en zonnebesparing per kWh.
+
+### Een opvolger plannen
+
+Klik bij het actieve contract op **Opvolger plannen** en vul de gegevens van het volgende contract in. Als de datums overlappen, kun je aanvinken dat het huidige contract op de dag vóór de startdatum van zijn opvolger eindigt. Er kan per dag één contract gelden. In **Verlopen contracten** kun je de vorige contracten bekijken.
 
 Opgeslagen eurobedragen blijven behouden. In een periode zonder actief contract blijft de integratie kWh meten. Een meetinterval dat over een contractwissel valt, behoudt zijn kWh en krijgt geen prijs omdat de meterstanden geen uitsplitsing per contract geven. De nieuwe tarieven gelden vanaf het eerste volledige meetinterval onder het nieuwe contract.
-
-Voor **Custom** kies je een enkeltarief, normaal- en daltarief of een all-in prijssensor. Gebruik tarieven per kWh inclusief energiebelasting en btw. Bij dubbeltarief gelden de ingestelde daluren in de Home Assistant-tijdzone met optioneel het hele weekend als dalperiode. Voor een afwijkende kalender, bijvoorbeeld met aparte feestdagen, kun je een prijssensor gebruiken die dat schema al volgt.
-
-Vul je terugleververgoeding per kWh in of koppel een netto terugleverprijssensor. Een gekoppelde sensor heeft voorrang. Voor vaste terugleverkosten voer je per regel een bovengrens in kWh en een jaarbedrag inclusief btw in, gescheiden door een spatie. Gebruik oplopende bovengrenzen en sluit af met `*` als bovengrens voor de laatste staffel. Voer bijvoorbeeld `1000 40,00` in voor € 40 per jaar tot en met 1.000 kWh.
-
-De staffelindicatie gebruikt het gemeten teruglevervolume onder het actieve contract in het huidige kalenderjaar en toont het jaarbedrag dat bij dat volume hoort. De werkelijke kosten volgen de afrekenperiode van je leverancier. Vaste bedragen, terugleverkosten op basis van staffels en saldering op de factuur vallen buiten de geschatte accu- en zonnebesparing. De ingevoerde tarieven gelden voor nieuwe meetintervallen.
 
 ## Uitkomsten
 
@@ -107,5 +146,3 @@ Werk een bestaande Jackery Savings Analyser-installatie bij via Marketplace of H
 4. Open **Battery Payback** in de zijbalk en stel onder **Contract** je stroomtarieven in. Zie [Dashboard openen](#dashboard-openen) als je het paneel niet ziet.
 
 Handmatig installeren kan ook. Download de broncode bij de [release](https://github.com/PsychoMnts/battery-payback/releases/latest), kopieer de volledige map `custom_components/jackery_savings` naar `<config>/custom_components/jackery_savings` en herstart Home Assistant. Volg daarna stap 3.
-
-De integratie is nog niet gevalideerd tegen een draaiende Home Assistant-installatie.
