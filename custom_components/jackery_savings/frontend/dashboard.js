@@ -328,7 +328,7 @@ class JackerySavingsPanel extends HTMLElement {
               aria-label="Tijdlijn. Gebruik de pijltjestoetsen om een meetinterval te bekijken."></canvas>
             <p class="note" id="activity-detail"></p>
             <div class="info"><span>SOC bij eerste en laatste meting</span><strong id="day-soc">—</strong></div>
-            <p class="note">De oranje lijn is het inkooptarief. Balken boven nul tonen ontladen, balken onder nul tonen laden. Selecteer een meetinterval voor cijfers per bron. Onderbrekingen blijven leeg of grijs.</p>
+            <p class="note">De oranje lijn is het inkooptarief. Laden staat onder nul en ontladen boven nul. Bij vertraagde tellerupdates kunnen balken meerdere meetintervallen beslaan. Selecteer een meetinterval voor de gemeten waarden per bron. Onderbrekingen blijven leeg of grijs.</p>
           </section>
           <section>
             <h2>Maanden vergelijken</h2>

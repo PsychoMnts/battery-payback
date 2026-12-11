@@ -115,8 +115,7 @@ export function estimatePayback({ cost, date }, dashboard, lifetime, useEstimate
 
 const sampleTime = (sample) => Date.parse(sample[0]);
 
-function sampleState(sample, sources) {
-  const [, , grid, pv, home, exported] = sample;
+function sampleState([grid, pv, home, exported], sources) {
   if (!Number.isFinite(grid) || !Number.isFinite(home)) return "missing";
   const charging = grid > 0 || pv > 0;
   const discharging = home > 0 || exported > 0;
@@ -142,6 +141,26 @@ const activity = {
 const sampleInterval = 5 * 60000;
 const maxInterval = 7.5 * 60000;
 
+function activityBlocks(intervals) {
+  const blocks = [];
+  for (const interval of intervals) {
+    let { start, contiguous } = interval;
+    if (interval.direction) {
+      // Extend the next meter change over flat readings supported by SOC, or
+      // over a single flat reading between changes in the same direction.
+      while (contiguous && blocks.at(-1)?.state === "idle") {
+        const idle = blocks.at(-1);
+        const sameFlow = !idle.socDirection && idle.contiguous && idle.end === interval.start &&
+          blocks.at(-2)?.direction === interval.direction;
+        if (idle.socDirection !== interval.direction && !sameFlow) break;
+        ({ start, contiguous } = blocks.pop());
+      }
+    }
+    blocks.push({ ...interval, start, contiguous });
+  }
+  return blocks;
+}
+
 export function renderActivity(canvas, detail, points, sources, timeZone) {
   canvas.hidden = !points.length;
   if (!points.length) {
@@ -157,23 +176,28 @@ export function renderActivity(canvas, detail, points, sources, timeZone) {
   const start = Math.max(midnight, times[0] - sampleInterval);
   const end = Math.max(times.at(-1), start + sampleInterval);
   const intervals = points.map((point, i) => {
-    const [, price, grid, pv, home, exported] = point;
+    const [, price, grid, pv, home, exported, soc] = point;
     const end = times[i];
     const previous = times[i - 1] ?? start;
     const contiguous = i > 0 && end - previous <= maxInterval;
+    const previousSoc = points[i - 1]?.[6];
+    const socDirection = contiguous && Number.isFinite(soc) && Number.isFinite(previousSoc)
+      ? Math.sign(soc - previousSoc) : 0;
+    const charged = (grid ?? 0) + (pv ?? 0);
+    const discharged = (home ?? 0) + (exported ?? 0);
+    const state = sampleState([grid, pv, home, exported], sources);
     return {
       start: contiguous ? previous : Math.max(start, end - sampleInterval),
-      end, price, contiguous,
-      state: sampleState(point, sources),
-      charged: (grid ?? 0) + (pv ?? 0),
-      discharged: (home ?? 0) + (exported ?? 0),
+      end, price, contiguous, state, charged, discharged, socDirection,
+      direction: state === "missing" ? 0 : Math.sign(charged - discharged),
     };
   });
+  const blocks = activityBlocks(intervals);
 
   const rates = intervals.map(({ price }) => price).filter(Number.isFinite);
   const minPrice = Math.min(0, ...rates);
   const maxPrice = Math.max(0, ...rates);
-  const maxEnergy = Math.max(0.01, ...intervals.map(({ state, charged, discharged }) =>
+  const maxEnergy = Math.max(0.01, ...blocks.map(({ state, charged, discharged }) =>
     state === "missing" ? 0 : Math.max(charged, discharged)));
   const priceY = (price) => 105 - (price - minPrice) / (maxPrice - minPrice || 1) * 67;
   const energyZero = 180;
@@ -194,9 +218,10 @@ export function renderActivity(canvas, detail, points, sources, timeZone) {
     const scale = window.devicePixelRatio || 1;
     const pixelWidth = Math.round(width * scale);
     const pixelHeight = Math.round(height * scale);
+    const scaleX = pixelWidth / width;
     if (canvas.width !== pixelWidth) canvas.width = pixelWidth;
     if (canvas.height !== pixelHeight) canvas.height = pixelHeight;
-    ctx.setTransform(pixelWidth / width, 0, 0, pixelHeight / height, 0, 0);
+    ctx.setTransform(scaleX, 0, 0, pixelHeight / height, 0, 0);
     ctx.clearRect(0, 0, width, height);
 
     left = width < 500 ? 76 : 110;
@@ -217,21 +242,21 @@ export function renderActivity(canvas, detail, points, sources, timeZone) {
     ctx.fillRect(left, activityTop, plotWidth, activityHeight);
     ctx.globalAlpha = 1;
 
-    for (const interval of intervals) {
-      // Snap shared edges to device pixels so adjacent intervals meet without seams.
-      const from = Math.round(x(interval.start) * scale) / scale;
-      const to = Math.round(x(interval.end) * scale) / scale;
+    for (const block of blocks) {
+      // Use the same horizontal scale as the canvas transform for shared edges.
+      const from = Math.round(x(block.start) * scaleX) / scaleX;
+      const to = Math.round(x(block.end) * scaleX) / scaleX;
       const barWidth = to - from;
-      const color = activity[interval.state][1];
+      const color = activity[block.state][1];
       ctx.fillStyle = color ? seriesColor(color) : css.color;
       ctx.globalAlpha = color ? 1 : 0.26;
       ctx.fillRect(from, activityTop, barWidth, activityHeight);
       ctx.globalAlpha = 1;
-      if (interval.state === "missing") continue;
+      if (block.state === "missing") continue;
       ctx.fillStyle = gridColor;
-      ctx.fillRect(from, energyZero, barWidth, interval.charged / maxEnergy * energyHeight);
+      ctx.fillRect(from, energyZero, barWidth, block.charged / maxEnergy * energyHeight);
       ctx.fillStyle = outputColor;
-      const dischargeHeight = interval.discharged / maxEnergy * energyHeight;
+      const dischargeHeight = block.discharged / maxEnergy * energyHeight;
       ctx.fillRect(from, energyZero - dischargeHeight, barWidth, dischargeHeight);
     }
 
