@@ -10,7 +10,7 @@ Battery Payback volgt hoeveel je thuisaccu netto oplevert en wanneer je de aansc
 
 *De schermafbeeldingen tonen Battery Payback 0.7.0 met fictieve meetgegevens en tarieven. Blader met **Vorige maand** en **Volgende maand** door maanden met opgeslagen metingen.*
 
-- **Overzicht** toont de dagscore voor vandaag en de bijdrage van accu en zonnepanelen. Kies **Dag**, **Maand**, **Jaar** of **Sinds begin meting**. De kaarten tonen ook het eerste en laatste gemeten SOC binnen de gekozen periode.
+- **Overzicht** toont de dagscore en de bijdrage van accu en zonnepanelen. Kies **Dag**, **Maand**, **Jaar** of **Sinds begin meting**. Met **Vorige dag** en **Volgende dag** blader je door vandaag en maximaal 31 eerdere meetdagen. De kaarten tonen ook het eerste en laatste gemeten SOC binnen de gekozen periode. De uurgrafiek toont de uurgegevens die nog bewaard zijn.
 - **Analyse** combineert de laad- en ontlaadtijdlijn met het inkooptarief. Kies een meetdag en selecteer een punt met je muis of de pijltjestoetsen. De tabel vergelijkt de gekozen maand met de vorige maand en dezelfde maand een jaar eerder, in euro’s en kWh.
 - **Terugverdientijd** vergelijkt jouw aanschaf- en installatiekosten met het geboekte accuresultaat. Vul de kosten en startdatum in bij de opties van de integratie. Je kunt apart aanvinken dat de prognose ook ontbrekende dagen schat.
 - **Contract** toont je huidige tarieven en laat beheerders meerdere contracten bewaren en plannen. Voor Tibber zie je de tariefformules rond het einde van salderen. Voor een eigen contract zie je je ingevoerde tarieven, jaarbedragen en terugleverstaffels.
@@ -21,11 +21,11 @@ Battery Payback volgt hoeveel je thuisaccu netto oplevert en wanneer je de aansc
 
 ### Meetgegevens en schattingen
 
-Voor SOC kies je optioneel een batterijpercentage uit je accu-integratie. Het dashboard toont de eerste en laatste beschikbare meting binnen de periode. Verschilt het laadniveau, dan kan ontladen kWh gedeeld door geladen kWh een vertekend rendement geven. Zonder afzonderlijke PV-laadmeter blijft de bronverdeling bij AC-laden onzeker.
+Voor SOC kies je optioneel een batterijpercentage uit je accu-integratie. Het dashboard toont de eerste en laatste beschikbare SOC-meting binnen de gekozen periode. Het gemeten acculaad- en ontlaadrendement (RTE) gebruikt binnen die periode de langste aaneengesloten reeks met gelijke begin- en eindstand, gemeten laad- én ontlaadenergie en zonder ontbrekende energiemetingen. Bij de RTE staan de gebruikte tijden en kWh. De berekening gebruikt de bewaarde detailmetingen van circa 50 uur. Zonder afzonderlijke PV-laadmeter blijft de bronverdeling bij AC-laden onzeker.
 
 De tijdlijn bewaart circa 50 uur aan nieuwe waarnemingen. Maandtotalen blijven maximaal 36 maanden beschikbaar. Daggrafieken voor eerdere maanden kunnen alleen dagen tonen die nog in het archief zitten. Een ontbrekende periode verschijnt als streepje in de vergelijking.
 
-De terugverdientijd gebruikt alleen accubesparing. De prognose gebruikt het gemiddelde van maximaal 30 dagen met minstens 22 uur bruikbare metingen per dag en verschijnt vanaf zeven zulke dagen. Eventueel vul je zelf een netto opbrengst per dag in. De historische schatting telt alleen hele dagen zonder boeking mee. Dagen waarvan de energie later via een cumulatieve teller is geboekt, of waarover het bewaarde archief onvoldoende zekerheid geeft, blijven buiten de schatting. De optie wijzigt geen eerder opgeslagen meetwaarden of eurototalen.
+De terugverdientijd gebruikt alleen accubesparing. De prognose gebruikt het gemiddelde van 7 tot 30 afgeronde dagen met minstens 22 uur bruikbare metingen per dag. Bij te weinig data toont het tabblad hoeveel meetdagen nog nodig zijn en op welke datum het daggemiddelde op zijn vroegst beschikbaar is. Eventueel vul je zelf een netto opbrengst per dag in. De historische schatting telt alleen hele dagen zonder boeking mee. Dagen waarvan de energie later via een cumulatieve teller is geboekt, of waarover het bewaarde archief onvoldoende zekerheid geeft, blijven buiten de schatting. De optie wijzigt geen eerder opgeslagen meetwaarden of eurototalen.
 
 ### Dashboard openen
 

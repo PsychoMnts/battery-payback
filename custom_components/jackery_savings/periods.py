@@ -1,9 +1,20 @@
 """Calendar totals and chart data for the dashboard."""
 
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, time, timedelta, timezone
 
 # UTC hour keys keep both occurrences of a repeated local hour distinct.
 HOUR_FORMAT = "%Y-%m-%dT%H:00Z"
+DAY_HISTORY_LIMIT = 31
+
+
+def _hours_through(now: datetime) -> list[str]:
+    """List elapsed UTC hours belonging to the local calendar day."""
+    utc_hour = now.astimezone(timezone.utc).replace(minute=0, second=0, microsecond=0)
+    return [
+        hour.strftime(HOUR_FORMAT)
+        for offset in range(24, -1, -1)
+        if (hour := utc_hour - timedelta(hours=offset)).astimezone(now.tzinfo).date() == now.date()
+    ]
 
 
 def correct_legacy_solar_value(totals: dict[str, float], *, solar_configured: bool) -> None:
@@ -80,20 +91,29 @@ class PeriodTotals:
         today = now.date()
         day = today.isoformat()
         month, year = day[:7], day[:4]
-        # Iterate over elapsed hours in UTC, then check their local dates.
-        utc_hour = now.astimezone(timezone.utc).replace(minute=0, second=0, microsecond=0)
-        hours_today = [
-            hour.strftime(HOUR_FORMAT)
-            for offset in range(24, -1, -1)
-            if (hour := utc_hour - timedelta(hours=offset)).astimezone(now.tzinfo).date() == today
-        ]
+        midnight = datetime.combine(today + timedelta(days=1), time.min, now.tzinfo)
+        stored_days = sorted(self.buckets["day"])
+        previous_days = [key for key in stored_days if key < day][-DAY_HISTORY_LIMIT:]
+        last_hour_by_day = {}
+        for stamp in sorted(self.buckets["hour"]):
+            hour = datetime.fromisoformat(stamp).astimezone(now.tzinfo)
+            last_hour_by_day[hour.date().isoformat()] = hour
         return {
             "started_at": self.started_at,
             "today": day,
+            "remaining_seconds_today": max(0, round(midnight.timestamp() - now.timestamp())),
             "months": self.buckets["month"],
+            "day_history": {
+                key: {
+                    "totals": self.buckets["day"][key],
+                    "hours": self._series("hour", _hours_through(last_hour_by_day[key]))
+                    if key in last_hour_by_day else [],
+                }
+                for key in previous_days
+            },
             "days": [
                 [*point, round(self.buckets["day"][point[0]].get("observed_seconds", 0))]
-                for point in self._series("day", sorted(self.buckets["day"]))
+                for point in self._series("day", stored_days)
             ],
             "totals": {
                 "day": self.buckets["day"].get(day, {}),
@@ -101,7 +121,7 @@ class PeriodTotals:
                 "year": self.buckets["year"].get(year, {}),
             },
             "series": {
-                "day": self._series("hour", hours_today),
+                "day": self._series("hour", _hours_through(now)),
                 "month": self._series("day", [
                     today.replace(day=number).isoformat()
                     for number in range(1, today.day + 1)

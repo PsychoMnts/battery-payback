@@ -8,6 +8,7 @@ const dayFormat = new Intl.DateTimeFormat("nl-NL", { day: "numeric", month: "lon
 export const monthLabel = (month) => month ? monthFormat.format(new Date(month + "-01T12:00Z")) : "—";
 export const dayLabel = (day) => day ? dayFormat.format(new Date(day + "T12:00Z")) : "—";
 const dayNumber = (day) => Date.parse(day + "T00:00Z") / 86400000;
+const calendarDate = (day) => new Date(day * 86400000).toISOString().slice(0, 10);
 export const deltaMonth = (month, offset) => {
   const date = new Date(month + "-01T12:00Z");
   date.setUTCMonth(date.getUTCMonth() + offset);
@@ -58,6 +59,9 @@ export function renderComparison(table, month, months, solarConfigured, exportCo
   }
 }
 
+const requiredPaybackDays = 7;
+const requiredSecondsPerDay = 22 * 3600;
+
 export function estimatePayback({ cost, date }, dashboard, lifetime, useEstimate, manual) {
   const today = dashboard?.today;
   if (!Number.isFinite(cost) || cost <= 0 || !date || !today || dayNumber(date) > dayNumber(today)) {
@@ -68,8 +72,8 @@ export function estimatePayback({ cost, date }, dashboard, lifetime, useEstimate
   const firstDay = dashboard.started_at?.slice(0, 10);
   const firstRetained = records[0]?.[0];
   const covered = records.filter(([day, value]) => day >= date && day <= today && Number.isFinite(value));
-  const usable = covered.filter(([day, , , seconds]) => day < today && seconds >= 22 * 3600).slice(-30);
-  const observedRate = usable.length >= 7
+  const usable = covered.filter(([day, , , seconds]) => day < today && seconds >= requiredSecondsPerDay).slice(-30);
+  const observedRate = usable.length >= requiredPaybackDays
     ? usable.reduce((sum, [, value]) => sum + value, 0) / usable.length : null;
   const dailyRate = Number.isFinite(manual) ? manual : observedRate;
   const includesLifetime = !firstDay || date <= firstDay;
@@ -102,15 +106,22 @@ export function estimatePayback({ cost, date }, dashboard, lifetime, useEstimate
     ? missingDays * dailyRate : null;
   const credited = known === null ? null : known + (historicalEstimate ?? 0);
   const remaining = credited === null ? null : Math.max(0, cost - credited);
-  const daysToPayback = remaining !== null && dailyRate > 0 ? Math.ceil(remaining / dailyRate) : null;
-  if (daysToPayback === null || daysToPayback > 36525) {
-    return { known, usable: usable.length, dailyRate, missingDays, historicalEstimate, remaining };
+  const result = { known, usable: usable.length, dailyRate, missingDays, historicalEstimate, remaining };
+  if (dailyRate === null && remaining !== 0) {
+    const daysNeeded = requiredPaybackDays - usable.length;
+    const observedToday = covered.find(([day]) => day === today)?.[3] ?? 0;
+    const secondsLeftToday = dashboard.remaining_seconds_today ?? requiredSecondsPerDay;
+    const skipToday = observedToday + secondsLeftToday < requiredSecondsPerDay ? 1 : 0;
+    result.measurementProgress = {
+      usableDays: usable.length, requiredDays: requiredPaybackDays, daysNeeded,
+      earliestDate: calendarDate(dayNumber(today) + daysNeeded + skipToday),
+    };
   }
-  const projectedDay = new Date((dayNumber(today) + daysToPayback) * 86400000);
-  return {
-    known, usable: usable.length, dailyRate, missingDays, historicalEstimate, remaining,
-    projectedDate: projectedDay.toISOString().slice(0, 10),
-  };
+  const daysToPayback = remaining !== null && dailyRate > 0 ? Math.ceil(remaining / dailyRate) : null;
+  if (daysToPayback !== null && daysToPayback <= 36525) {
+    result.projectedDate = calendarDate(dayNumber(today) + daysToPayback);
+  }
+  return result;
 }
 
 const sampleTime = (sample) => Date.parse(sample[0]);
@@ -140,6 +151,44 @@ const activity = {
 
 const sampleInterval = 5 * 60000;
 const maxInterval = 7.5 * 60000;
+
+export function findMeasuredRte(samples) {
+  const firstAtSoc = new Map();
+  let charged = 0;
+  let discharged = 0;
+  let previousTime = NaN;
+  let longest = 0;
+  let match = null;
+
+  for (const [stamp, , grid, pv, home, exported, soc] of samples) {
+    const time = Date.parse(stamp);
+    const elapsed = time - previousTime;
+    previousTime = time;
+    if (!(elapsed > 0 && elapsed <= maxInterval) || !Number.isFinite(grid) || !Number.isFinite(home)) {
+      firstAtSoc.clear();
+      charged = discharged = 0;
+    } else {
+      charged += grid + (pv ?? 0);
+      discharged += home + (exported ?? 0);
+    }
+
+    if (!Number.isFinite(time) || !Number.isFinite(soc)) continue;
+    const first = firstAtSoc.get(soc);
+    if (!first) {
+      firstAtSoc.set(soc, { stamp, time, charged, discharged });
+      continue;
+    }
+    const duration = time - first.time;
+    if (duration > longest && charged > first.charged && discharged > first.discharged) {
+      longest = duration;
+      match = {
+        soc, start: first.stamp, end: stamp,
+        charged: charged - first.charged, discharged: discharged - first.discharged,
+      };
+    }
+  }
+  return match;
+}
 
 function activityBlocks(intervals) {
   const blocks = [];

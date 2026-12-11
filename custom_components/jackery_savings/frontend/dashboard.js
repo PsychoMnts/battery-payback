@@ -1,5 +1,5 @@
 import {
-  batteryResult, dayLabel, energy, estimatePayback, money, monthLabel,
+  batteryResult, dayLabel, energy, estimatePayback, findMeasuredRte, money, monthLabel,
   renderActivity, renderComparison,
 } from "./insights.js";
 import { contractPeriod } from "./contracts.js";
@@ -269,6 +269,11 @@ class JackerySavingsPanel extends HTMLElement {
           ${Object.entries(periods).map(([key, label]) => `<button type="button" data-period="${key}" aria-pressed="${key === this._period}">${label}</button>`).join("")}
         </div>
         <div id="overview-navigation"></div>
+        <div class="navigation" id="day-navigation" aria-label="Dag kiezen" hidden>
+          <button type="button" data-day="-1">← Vorige dag</button>
+          <strong id="selected-day" aria-live="polite"></strong>
+          <button type="button" data-day="1">Volgende dag →</button>
+        </div>
         <p class="period-label" id="period-label"></p>
         <p class="period-note" id="period-note"></p>
         <div class="dashboard-grid">
@@ -277,10 +282,10 @@ class JackerySavingsPanel extends HTMLElement {
               <h2><ha-icon icon="${icon}" aria-hidden="true"></ha-icon>${title}</h2>
               ${rows.map((row, i) => metricRow(row, i === 0 && accent !== "grid")).join("")}
               ${accent === "battery" ? `
-                <div class="info"><span>RTE uit metingen</span><strong id="measured-rte">—</strong></div>
+                <div class="info"><span>Gemeten RTE</span><strong id="measured-rte">—</strong></div>
+                <p class="note" id="measured-rte-note"></p>
                 <div class="info"><span>Ingesteld modelrendement</span><strong id="model-rte">—</strong></div>
-                <div class="info"><span>SOC eerste en laatste meting</span><strong id="overview-soc">—</strong></div>
-                <p class="note">RTE uit metingen is ontladen kWh gedeeld door geladen kWh. Een ander laadniveau aan het eind van de periode kan dit percentage vertekenen.</p>
+                <div class="info"><span>SOC over gekozen periode</span><strong id="overview-soc">—</strong></div>
               ` : ""}
               ${accent === "grid" ? `
                 <div class="info"><span>Inkoopprijs nu</span><strong id="import-price">—</strong></div>
@@ -346,7 +351,7 @@ class JackerySavingsPanel extends HTMLElement {
             <div class="info"><span>Geschat voor ontbrekende dagen</span><strong id="purchase-history">—</strong></div>
             <div class="info"><span>Resterend terug te verdienen</span><strong id="purchase-remaining">—</strong></div>
             <div class="info"><span>Verwachte terugverdien­datum</span><strong id="purchase-date">—</strong></div>
-            <p class="note" id="investment-summary"></p>
+            <p class="note" id="investment-summary" aria-live="polite"></p>
             <div class="planning">
               <label><input id="include-missing" type="checkbox"> Schat eerdere dagen zonder meting</label>
               <label for="daily-assumption">Eigen daginschatting in euro (optioneel)
@@ -354,7 +359,7 @@ class JackerySavingsPanel extends HTMLElement {
               </label>
               <a class="settings-link" id="investment-settings">Aanschafkosten en startdatum instellen</a>
             </div>
-            <p class="note">De prognose gebruikt maximaal 30 recente, voldoende gemeten dagen (minimaal zeven). Je eigen daginschatting kan dit gemiddelde vervangen. Geschatte dagen blijven apart van de geboekte historie. De besparing van zonnepanelen telt hier niet mee.</p>
+            <p class="note">De prognose gebruikt 7 tot 30 afgeronde dagen met minimaal 22 uur bruikbare metingen per dag. Je eigen daginschatting kan dit gemiddelde vervangen. Geschatte dagen blijven apart van de geboekte historie. De besparing van zonnepanelen telt hier niet mee.</p>
           </section>
         </div>
         <div class="stack" id="view-contract" hidden>
@@ -459,6 +464,12 @@ class JackerySavingsPanel extends HTMLElement {
         this._selectedMonth = next === this._months.at(-1) ? null : next;
         this._update();
       }
+      const dayOffset = Number(event.target.closest("button[data-day]")?.dataset.day);
+      if (dayOffset) {
+        const next = this._days[this._dayIndex + dayOffset];
+        this._selectedDay = next === this._days.at(-1) ? null : next;
+        this._update();
+      }
       const period = event.target.closest("button[data-period]")?.dataset.period;
       if (period && period !== this._period) {
         this._period = period;
@@ -522,13 +533,19 @@ class JackerySavingsPanel extends HTMLElement {
     const period = this._period;
     const dashboard = attrs.dashboard_periods;
     const timeZone = this._hass.config?.time_zone;
+    const today = dashboard?.today;
+    const dayHistory = dashboard?.day_history ?? {};
+    this._days = today ? [...Object.keys(dayHistory).sort(), today] : [];
+    const day = this._days.includes(this._selectedDay) ? this._selectedDay : today;
+    this._dayIndex = this._days.indexOf(day);
+    const pastDay = period === "day" ? dayHistory[day] : undefined;
     const months = dashboard?.months ?? {};
-    const thisMonth = dashboard?.today?.slice(0, 7);
+    const thisMonth = today?.slice(0, 7);
     this._months = [...new Set([...Object.keys(months), thisMonth].filter(Boolean))].sort();
     const month = this._months.includes(this._selectedMonth) ? this._selectedMonth : thisMonth;
     this._monthIndex = this._months.indexOf(month);
     const isPastMonth = period === "month" && month !== thisMonth;
-    const totals = (isPastMonth ? months[month] : dashboard?.totals?.[period]) ?? {};
+    const totals = (isPastMonth ? months[month] : pastDay?.totals ?? dashboard?.totals?.[period]) ?? {};
     const allTime = period === "all";
     const online = health?.state === "on";
     const node = (id) => this.shadowRoot.getElementById(id);
@@ -549,17 +566,24 @@ class JackerySavingsPanel extends HTMLElement {
     this._monthControls.querySelector('[data-month="-1"]').disabled = this._monthIndex <= 0;
     this._monthControls.querySelector('[data-month="1"]').disabled = this._monthIndex >= this._months.length - 1;
 
+    const dayNavigation = node("day-navigation");
+    dayNavigation.hidden = period !== "day" || !day;
+    show("selected-day", day ? displayDate(`${day}T00:00:00Z`, { dateStyle: "long" }, "UTC") : "—");
+    dayNavigation.querySelector('[data-day="-1"]').disabled = this._dayIndex <= 0;
+    dayNavigation.querySelector('[data-day="1"]').disabled = this._dayIndex >= this._days.length - 1;
     const showSolar = Boolean(configured.solar && configured.grid_export);
-    const battery = batteryResult(dashboard?.totals?.day);
-    const solar = showSolar ? dashboard?.totals?.day?.solar_savings : null;
+    const dayTotals = pastDay?.totals ?? dashboard?.totals?.day;
+    const battery = batteryResult(dayTotals);
+    const solar = showSolar ? dayTotals?.solar_savings : null;
     const total = (battery ?? 0) + (solar ?? 0);
-    const score = battery === null && !Number.isFinite(solar) ? "Vandaag · wacht op meetgegevens" :
-      total < 0 ? `Vandaag ${money.format(-total)} geschatte meerkosten` :
-        `Vandaag ${money.format(total)} geschat bespaard`;
+    const scoreDay = pastDay ? dayLabel(day) : "Vandaag";
+    const score = battery === null && !Number.isFinite(solar) ? `${scoreDay} · wacht op meetgegevens` :
+      total < 0 ? `${scoreDay} ${money.format(-total)} geschatte meerkosten` :
+        `${scoreDay} ${money.format(total)} geschat bespaard`;
     show("score", score);
     show("score-details", `Accu ${battery === null ? "—" : money.format(battery)} · Zonnepanelen ${Number.isFinite(solar) ? money.format(solar) : "—"}`);
 
-    const socKey = { day: dashboard?.today, month, year: thisMonth?.slice(0, 4), all: "all" }[period];
+    const socKey = { day, month, year: thisMonth?.slice(0, 4), all: "all" }[period];
     this._showSoc(node("overview-soc"), attrs.soc_boundaries?.[period]?.[socKey], timeZone);
     if (this._tab === "analysis") {
       this._updateAnalysis(attrs, configured, months, month, showSolar, timeZone);
@@ -572,13 +596,8 @@ class JackerySavingsPanel extends HTMLElement {
     for (const button of this.shadowRoot.querySelectorAll("[data-period]")) {
       button.setAttribute("aria-pressed", String(button.dataset.period === period));
     }
-    const dateOptions = {
-      day: { dateStyle: "long" },
-      month: { month: "long", year: "numeric" },
-      year: { year: "numeric" },
-    };
-    show("period-label", period === "month" ? "" :
-      allTime ? periods.all : displayDate(attrs.last_measurement, dateOptions[period], timeZone));
+    show("period-label", allTime ? periods.all :
+      period === "year" ? displayDate(attrs.last_measurement, { year: "numeric" }, timeZone) : "");
     const started = dashboard?.started_at;
     show("period-note", allTime
       ? "Totalen sinds de start. Selecteer een waarde om de geschiedenis te openen."
@@ -602,20 +621,24 @@ class JackerySavingsPanel extends HTMLElement {
       const state = states.get(key);
       button.hidden = key === "solar_to_battery_value" && !configured.pv_charge;
       const number = allTime ? read(key) : (derived[key] ?? read(key));
-      const ready = online && Number.isFinite(number) &&
-        inputs.every((input) => available[input] === true);
+      const ready = Number.isFinite(number) && (pastDay
+        ? inputs.every((input) => configured[input] === true)
+        : online && inputs.every((input) => available[input] === true));
       const value = ready ? (unit === "money" ? money.format(number) : `${energy.format(number)} kWh`) : "—";
       button.lastElementChild.textContent = value;
       button.disabled = !ready || !allTime || !state;
       if (!button.disabled) button.dataset.entity = state.entity_id;
       else delete button.dataset.entity;
     }
-    show("measured-rte", online && charge > 0 && Number.isFinite(discharge) ? percent.format(discharge / charge) : "—");
+    const rteSamples = (attrs.battery_samples ?? []).filter(([stamp]) => allTime || (socKey && stamp.startsWith(socKey)));
+    const rte = findMeasuredRte(rteSamples);
+    this._showMeasuredRte(rte, configured.battery_soc, timeZone);
     show("model-rte", Number.isFinite(efficiency) ? percent.format(efficiency) : "—");
     const series = isPastMonth
-      ? (dashboard?.days ?? []).filter(([day]) => day.startsWith(month))
-      : dashboard?.series?.[period] ?? [];
+      ? (dashboard?.days ?? []).filter(([date]) => date.startsWith(month))
+      : pastDay?.hours ?? dashboard?.series?.[period] ?? [];
     this._renderChart(period, series, showSolar, timeZone);
+    show("chart-empty", pastDay ? "Er zijn geen uurgegevens bewaard voor deze dag." : "Nog geen meetpunten voor deze periode.");
     const custom = attrs.contract?.supplier === "custom";
     show("import-price", online ? formatRate(attrs.current_price, custom) : "—");
     show("export-price", online ? formatRate(attrs.current_export_price, custom) : "—");
@@ -724,6 +747,24 @@ class JackerySavingsPanel extends HTMLElement {
     }
   }
 
+  _showMeasuredRte(rte, hasSoc, timeZone) {
+    const value = this.shadowRoot.getElementById("measured-rte");
+    const note = this.shadowRoot.getElementById("measured-rte-note");
+    if (!rte) {
+      value.textContent = "—";
+      note.textContent = hasSoc
+        ? "Geen aaneengesloten reeks met laden, ontladen en gelijke begin- en eindstand in de bewaarde detailmetingen."
+        : "Koppel een accupercentagesensor om RTE te meten.";
+      return;
+    }
+    const format = (stamp) => displayDate(stamp, { dateStyle: "short", timeStyle: "short" }, timeZone);
+    value.textContent = `${percent.format(rte.discharged / rte.charged)} bij ${energy.format(rte.soc)}% SOC`;
+    note.textContent = `${format(rte.start)} → ${format(rte.end)} · ${energy.format(rte.discharged)} kWh ontladen ÷ ${energy.format(rte.charged)} kWh geladen.`;
+    if (rte.discharged > rte.charged) {
+      note.textContent += " Een uitkomst boven 100% wijst op een meetverschil, bijvoorbeeld door SOC-afronding of vertraagde tellerupdates.";
+    }
+  }
+
   _showSoc(node, boundary, timeZone) {
     if (!boundary) {
       node.textContent = "—";
@@ -787,8 +828,13 @@ class JackerySavingsPanel extends HTMLElement {
     show("purchase-date", result?.remaining === 0 ? "Terugverdiend in dit overzicht" : day(result?.projectedDate));
     let summary = "";
     if (result) {
-      summary = result.dailyRate === null ? "Nog onvoldoende meetdagen om een daggemiddelde te bepalen." :
-        `Aangenomen dagresultaat: ${format(result.dailyRate)}. `;
+      const progress = result.measurementProgress;
+      if (progress) {
+        const unit = progress.daysNeeded === 1 ? "meetdag" : "meetdagen";
+        summary = `${progress.usableDays} van ${progress.requiredDays} meetdagen tellen mee. Nog ${progress.daysNeeded} ${unit} nodig. Het daggemiddelde is op zijn vroegst beschikbaar op ${day(progress.earliestDate)}, als de benodigde meetdagen elk minstens 22 uur bruikbare metingen opleveren.`;
+      } else if (result.dailyRate !== null) {
+        summary = `Aangenomen dagresultaat: ${format(result.dailyRate)}.`;
+      }
       if (estimate && result.missingDays === null) summary += " De oudste historie is onvolledig.";
       if (estimate && result.missingDays === 0) summary += " Er zijn geen ontbrekende dagen die veilig geschat kunnen worden.";
       if (result.dailyRate !== null && result.dailyRate <= 0 && result.remaining > 0) {
