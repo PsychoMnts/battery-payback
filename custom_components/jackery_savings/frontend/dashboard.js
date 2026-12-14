@@ -169,13 +169,38 @@ class JackerySavingsPanel extends HTMLElement {
         .activity-legend span:nth-child(3) { --series-color: var(--activity-output); }
         .activity-legend span:nth-child(4) { --series-color: var(--activity-mixed); }
         .activity-legend span:nth-child(5) { --series-color: var(--activity-idle); }
-        .planning { padding: 0 16px 16px; display: grid; gap: 12px; }
-        .planning input[type="number"] {
-          display: block; margin-block-start: 4px; padding: 7px;
-          background: var(--card-background-color); color: inherit;
-          border: 1px solid var(--divider-color); border-radius: 6px; font: inherit;
-        }
         .settings-link { color: var(--primary-color); }
+        .payback-heading {
+          display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+          gap: 12px 24px; padding: 4px 0 16px;
+        }
+        .payback-heading h2 { padding: 0; font-size: 1.35rem; }
+        .payback-heading p { margin-block-start: 4px; }
+        .payback-heading a {
+          padding: 7px 12px; border: 1px solid var(--divider-color); border-radius: 8px;
+        }
+        .payback-forecast {
+          padding: clamp(16px, 3vw, 28px); border-block-start: 3px solid var(--primary-color);
+          background: color-mix(in srgb, var(--primary-color) 7%, var(--ha-card-background, var(--card-background-color)));
+        }
+        .payback-forecast h3, .payback-breakdown h3 { margin: 0; font-size: 1rem; }
+        .payback-outlook { display: flex; flex-wrap: wrap; align-items: baseline; gap: 16px 40px; }
+        .payback-outlook > div { flex: 1 1 200px; }
+        .payback-outlook strong { display: block; margin-block-start: 6px; text-align: start; }
+        #purchase-date { font-size: clamp(1.35rem, 3.5vw, 2rem); line-height: 1.2; }
+        #purchase-remaining { font-size: clamp(1.2rem, 2.7vw, 1.6rem); }
+        .payback-muted { color: var(--secondary-text-color); font-size: .9rem; }
+        .payback-progress { margin-block-start: 20px; }
+        .payback-progress label { display: block; margin-block-end: 6px; }
+        .payback-progress progress { display: block; width: 100%; height: 10px; accent-color: var(--primary-color); }
+        .dashboard-grid.payback-breakdown { grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); }
+        .payback-breakdown h3 { padding: 16px; }
+        .payback-breakdown dl { margin: 0; }
+        .payback-breakdown dd { margin: 0; font-weight: 650; text-align: end; font-variant-numeric: tabular-nums; }
+        .payback-breakdown .note { border-block-start: 1px solid var(--divider-color); }
+        .payback-method { padding: 12px 0; }
+        .payback-method summary { width: fit-content; cursor: pointer; }
+        .payback-method p { margin-block-start: 8px; max-width: 70ch; }
         .contract-copy { display: grid; gap: 12px; padding: 0 16px 16px; }
         .contract-details { margin-block-end: 16px; }
         .contract-formula { padding: 10px 12px; border-radius: 8px; background: var(--secondary-background-color); }
@@ -343,24 +368,47 @@ class JackerySavingsPanel extends HTMLElement {
           </section>
         </div>
         <div class="stack" id="view-payback" hidden>
-          <section>
-            <h2>Terugverdientijd accu</h2>
-            <p class="note" id="investment-description"></p>
-            <div class="info"><span>Aanschaf en installatie</span><strong id="purchase-cost">—</strong></div>
-            <div class="info"><span>Geboekt accuresultaat sinds aanschaf</span><strong id="purchase-known">—</strong></div>
-            <div class="info"><span>Geschat voor ontbrekende dagen</span><strong id="purchase-history">—</strong></div>
-            <div class="info"><span>Resterend terug te verdienen</span><strong id="purchase-remaining">—</strong></div>
-            <div class="info"><span>Verwachte terugverdien­datum</span><strong id="purchase-date">—</strong></div>
-            <p class="note" id="investment-summary" aria-live="polite"></p>
-            <div class="planning">
-              <label><input id="include-missing" type="checkbox"> Schat eerdere dagen zonder meting</label>
-              <label for="daily-assumption">Eigen daginschatting in euro (optioneel)
-                <input id="daily-assumption" type="number" step="0.01" placeholder="Automatisch uit metingen">
-              </label>
-              <a class="settings-link" id="investment-settings">Aanschafkosten en startdatum instellen</a>
+          <div class="payback-heading">
+            <div>
+              <h2>Terugverdientijd accu</h2>
+              <p class="payback-muted" id="investment-description"></p>
             </div>
-            <p class="note">De prognose gebruikt 7 tot 30 afgeronde dagen met minimaal 22 uur bruikbare metingen per dag. Je eigen daginschatting kan dit gemiddelde vervangen. Geschatte dagen blijven apart van de geboekte historie. De besparing van zonnepanelen telt hier niet mee.</p>
+            <a class="settings-link" id="investment-settings">Aanschafkosten en startdatum instellen</a>
+          </div>
+          <section class="payback-forecast" aria-labelledby="payback-forecast-title">
+            <div class="payback-outlook">
+              <div><h3 id="payback-forecast-title">Verwachte terugverdien­datum</h3><strong id="purchase-date">—</strong></div>
+              <div><span class="payback-muted">Nog terug te verdienen</span><strong id="purchase-remaining">—</strong></div>
+            </div>
+            <div class="payback-progress" id="purchase-progress-block" hidden>
+              <label class="payback-muted" id="purchase-progress-label" for="purchase-progress"></label>
+              <progress id="purchase-progress" max="100" value="0"></progress>
+            </div>
           </section>
+          <div class="dashboard-grid payback-breakdown">
+            <section aria-labelledby="payback-investment-title">
+              <h3 id="payback-investment-title">Investering en besparing</h3>
+              <dl>
+                <div class="info"><dt>Aanschaf en installatie</dt><dd id="purchase-cost">—</dd></div>
+                <div class="info"><dt>Geboekt sinds aanschaf</dt><dd id="purchase-known">—</dd></div>
+                <div class="info"><dt>Geschat voor ontbrekende dagen</dt><dd id="purchase-history">—</dd></div>
+              </dl>
+            </section>
+            <section aria-labelledby="payback-data-title">
+              <h3 id="payback-data-title">Gegevens voor de prognose</h3>
+              <dl>
+                <div class="info"><dt>Gemiddelde nettobesparing</dt><dd id="purchase-rate">—</dd></div>
+                <div class="info"><dt>Bruikbare meetdagen</dt><dd id="purchase-days">—</dd></div>
+                <div class="info" id="purchase-period-row" hidden><dt>Eerste en laatste meetdag</dt><dd id="purchase-period"></dd></div>
+              </dl>
+              <p class="note" id="investment-summary" aria-live="polite" hidden></p>
+            </section>
+          </div>
+          <details class="payback-method payback-muted">
+            <summary>Hoe wordt de prognose berekend?</summary>
+            <p>Voor het daggemiddelde tellen afgeronde meetdagen sinds de startdatum van de accu mee, tot 365 kalenderdagen terug. Er zijn minstens 7 meetdagen nodig met elk minstens 22 uur bruikbare metingen.</p>
+            <p>Met dit gemiddelde schatten we ook hele dagen zonder boeking als het archief daar voldoende zekerheid over geeft. De prognose gebruikt alleen de netto accubesparing.</p>
+          </details>
         </div>
         <div class="stack" id="view-contract" hidden>
           <battery-payback-contracts id="contract-manager" hidden></battery-payback-contracts>
@@ -488,8 +536,6 @@ class JackerySavingsPanel extends HTMLElement {
       this._activityDay = event.target.value;
       this._update();
     });
-    this.shadowRoot.getElementById("include-missing").addEventListener("change", () => this._update());
-    this.shadowRoot.getElementById("daily-assumption").addEventListener("input", () => this._update());
     this._activityResize = new ResizeObserver(() => this._drawActivity?.());
   }
 
@@ -813,35 +859,49 @@ class JackerySavingsPanel extends HTMLElement {
     const node = (id) => this.shadowRoot.getElementById(id);
     const show = (id, value) => { node(id).textContent = value; };
     const plan = attrs.investment ?? {};
-    const estimate = node("include-missing").checked;
-    const result = estimatePayback(plan, dashboard, lifetime, estimate, node("daily-assumption").valueAsNumber);
+    const result = estimatePayback(plan, dashboard, lifetime);
     const format = (value) => Number.isFinite(value) ? money.format(value) : "—";
     const day = (date) => displayDate(date && date + "T12:00Z", { dateStyle: "long" }, "UTC");
+    const configured = Number.isFinite(plan.cost) && plan.cost > 0 && plan.date;
     node("investment-settings").href = attrs.settings_url ?? "/config/integrations";
-    show("investment-description", result ? `Startdatum accu: ${day(plan.date)}` :
-      "Vul de aanschafkosten en startdatum in bij de opties van de integratie.");
+    show("investment-description", configured ? `Accu in gebruik vanaf ${day(plan.date)}` :
+      "Stel de aanschafkosten en startdatum in voor een prognose.");
     show("purchase-cost", plan.cost > 0 ? format(plan.cost) : "—");
     show("purchase-known", format(result?.known));
     show("purchase-history", Number.isFinite(result?.historicalEstimate)
-      ? `${format(result.historicalEstimate)} · ${result.missingDays} dagen` : "—");
+      ? `${format(result.historicalEstimate)} · ${result.missingDays} ${result.missingDays === 1 ? "dag" : "dagen"}` : "—");
     show("purchase-remaining", format(result?.remaining));
-    show("purchase-date", result?.remaining === 0 ? "Terugverdiend in dit overzicht" : day(result?.projectedDate));
-    let summary = "";
-    if (result) {
-      const progress = result.measurementProgress;
-      if (progress) {
-        const unit = progress.daysNeeded === 1 ? "meetdag" : "meetdagen";
-        summary = `${progress.usableDays} van ${progress.requiredDays} meetdagen tellen mee. Nog ${progress.daysNeeded} ${unit} nodig. Het daggemiddelde is op zijn vroegst beschikbaar op ${day(progress.earliestDate)}, als de benodigde meetdagen elk minstens 22 uur bruikbare metingen opleveren.`;
-      } else if (result.dailyRate !== null) {
-        summary = `Aangenomen dagresultaat: ${format(result.dailyRate)}.`;
-      }
-      if (estimate && result.missingDays === null) summary += " De oudste historie is onvolledig.";
-      if (estimate && result.missingDays === 0) summary += " Er zijn geen ontbrekende dagen die veilig geschat kunnen worden.";
-      if (result.dailyRate !== null && result.dailyRate <= 0 && result.remaining > 0) {
-        summary += " Bij dit dagresultaat wordt de accu naar verwachting niet terugverdiend.";
-      }
+    show("purchase-date", result?.remaining === 0 ? "Terugverdiend" : day(result?.projectedDate));
+    show("purchase-rate", Number.isFinite(result?.dailyRate) ? `${format(result.dailyRate)} per dag` : "—");
+    show("purchase-days", result?.usableDays ?? "—");
+    node("purchase-period-row").hidden = !result?.firstUsableDay;
+    show("purchase-period", result?.usableDays > 1
+      ? `${day(result.firstUsableDay)} t/m ${day(result.lastUsableDay)}` : day(result?.firstUsableDay));
+
+    const hasBalance = Number.isFinite(result?.remaining);
+    node("purchase-progress-block").hidden = !hasBalance;
+    if (hasBalance) {
+      const share = Math.max(0, 1 - result.remaining / plan.cost);
+      node("purchase-progress").value = share * 100;
+      show("purchase-progress-label", `${percent.format(Math.floor(share * 1000) / 1000)} terugverdiend volgens de berekening`);
     }
-    show("investment-summary", summary);
+
+    const notes = [];
+    const progress = result?.measurementProgress;
+    if (progress) {
+      const unit = progress.daysNeeded === 1 ? "meetdag" : "meetdagen";
+      notes.push(`Nog ${progress.daysNeeded} ${unit} nodig voor het minimum van ${progress.requiredDays}. Als elke volgende meetdag meetelt, is het daggemiddelde op zijn vroegst op ${day(progress.earliestDate)} beschikbaar.`);
+    }
+    if (result?.missingDays === null) notes.push("Het archief is te onvolledig voor een betrouwbare schatting van ontbrekende dagen.");
+    if (Number.isFinite(result?.dailyRate) && result.remaining > 0 && !result.projectedDate) {
+      notes.push(result.dailyRate <= 0 ? "Bij dit daggemiddelde is er geen verwachte terugverdien­datum."
+        : "De verwachte terugverdientijd ligt meer dan 100 jaar in de toekomst.");
+    }
+    if (configured && !result) {
+      notes.push(plan.date > dashboard?.today ? "De startdatum ligt in de toekomst." : "Er zijn nog geen gegevens voor de prognose.");
+    }
+    show("investment-summary", notes.join(" "));
+    node("investment-summary").hidden = !notes.length;
   }
 
   _renderChart(period, series, showSolar, timeZone) {

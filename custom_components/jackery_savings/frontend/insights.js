@@ -61,10 +61,14 @@ export function renderComparison(table, month, months, solarConfigured, exportCo
 
 const requiredPaybackDays = 7;
 const requiredSecondsPerDay = 22 * 3600;
+const paybackWindowDays = 365;
 
-export function estimatePayback({ cost, date }, dashboard, lifetime, useEstimate, manual) {
+export function estimatePayback({ cost, date }, dashboard, lifetime) {
   const today = dashboard?.today;
-  if (!Number.isFinite(cost) || cost <= 0 || !date || !today || dayNumber(date) > dayNumber(today)) {
+  const purchaseDay = dayNumber(date);
+  const currentDay = dayNumber(today);
+  if (!Number.isFinite(cost) || cost <= 0 || !Number.isFinite(purchaseDay) ||
+      !Number.isFinite(currentDay) || purchaseDay > currentDay) {
     return null;
   }
 
@@ -72,10 +76,11 @@ export function estimatePayback({ cost, date }, dashboard, lifetime, useEstimate
   const firstDay = dashboard.started_at?.slice(0, 10);
   const firstRetained = records[0]?.[0];
   const covered = records.filter(([day, value]) => day >= date && day <= today && Number.isFinite(value));
-  const usable = covered.filter(([day, , , seconds]) => day < today && seconds >= requiredSecondsPerDay).slice(-30);
-  const observedRate = usable.length >= requiredPaybackDays
+  const windowStart = calendarDate(currentDay - paybackWindowDays);
+  const usable = covered.filter(([day, , , seconds]) =>
+    day >= windowStart && day < today && seconds >= requiredSecondsPerDay);
+  const dailyRate = usable.length >= requiredPaybackDays
     ? usable.reduce((sum, [, value]) => sum + value, 0) / usable.length : null;
-  const dailyRate = Number.isFinite(manual) ? manual : observedRate;
   const includesLifetime = !firstDay || date <= firstDay;
   const retainedAllRelevant = !firstDay || firstDay >= (firstRetained ?? today) || date >= firstRetained;
   const known = includesLifetime && Number.isFinite(lifetime) ? lifetime :
@@ -95,31 +100,34 @@ export function estimatePayback({ cost, date }, dashboard, lifetime, useEstimate
   let missingDays = null;
   if (!unknownArchive) {
     missingDays = 0;
-    for (let day = dayNumber(date); day < dayNumber(today); day++) {
+    for (let day = purchaseDay; day < currentDay; day++) {
       if (coveredDays.has(day)) continue;
       if (day < first ? oldBalanceUnallocated : day <= reliableFrom) continue;
       if (spans.some(([start, end]) => day >= start && day <= end)) continue;
       missingDays++;
     }
   }
-  const historicalEstimate = useEstimate && missingDays !== null && dailyRate !== null
+  const historicalEstimate = missingDays !== null && dailyRate !== null
     ? missingDays * dailyRate : null;
   const credited = known === null ? null : known + (historicalEstimate ?? 0);
   const remaining = credited === null ? null : Math.max(0, cost - credited);
-  const result = { known, usable: usable.length, dailyRate, missingDays, historicalEstimate, remaining };
+  const result = {
+    known, dailyRate, missingDays, historicalEstimate, remaining,
+    usableDays: usable.length, firstUsableDay: usable[0]?.[0], lastUsableDay: usable.at(-1)?.[0],
+  };
   if (dailyRate === null && remaining !== 0) {
     const daysNeeded = requiredPaybackDays - usable.length;
     const observedToday = covered.find(([day]) => day === today)?.[3] ?? 0;
     const secondsLeftToday = dashboard.remaining_seconds_today ?? requiredSecondsPerDay;
     const skipToday = observedToday + secondsLeftToday < requiredSecondsPerDay ? 1 : 0;
     result.measurementProgress = {
-      usableDays: usable.length, requiredDays: requiredPaybackDays, daysNeeded,
-      earliestDate: calendarDate(dayNumber(today) + daysNeeded + skipToday),
+      requiredDays: requiredPaybackDays, daysNeeded,
+      earliestDate: calendarDate(currentDay + daysNeeded + skipToday),
     };
   }
   const daysToPayback = remaining !== null && dailyRate > 0 ? Math.ceil(remaining / dailyRate) : null;
   if (daysToPayback !== null && daysToPayback <= 36525) {
-    result.projectedDate = calendarDate(dayNumber(today) + daysToPayback);
+    result.projectedDate = calendarDate(currentDay + daysToPayback);
   }
   return result;
 }
