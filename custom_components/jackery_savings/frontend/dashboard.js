@@ -1,5 +1,5 @@
 import {
-  batteryResult, dayLabel, energy, estimatePayback, findMeasuredRte, money, monthLabel,
+  batteryResult, dayLabel, energy, estimatePayback, money, monthLabel,
   renderActivity, renderComparison,
 } from "./insights.js";
 import { contractPeriod } from "./contracts.js";
@@ -307,7 +307,7 @@ class JackerySavingsPanel extends HTMLElement {
               <h2><ha-icon icon="${icon}" aria-hidden="true"></ha-icon>${title}</h2>
               ${rows.map((row, i) => metricRow(row, i === 0 && accent !== "grid")).join("")}
               ${accent === "battery" ? `
-                <div class="info"><span>Gemeten RTE</span><strong id="measured-rte">—</strong></div>
+                <div class="info"><span>Geschat praktijkrendement (RTE)</span><strong id="measured-rte">—</strong></div>
                 <p class="note" id="measured-rte-note"></p>
                 <div class="info"><span>Ingesteld modelrendement</span><strong id="model-rte">—</strong></div>
                 <div class="info"><span>SOC over gekozen periode</span><strong id="overview-soc">—</strong></div>
@@ -676,9 +676,7 @@ class JackerySavingsPanel extends HTMLElement {
       if (!button.disabled) button.dataset.entity = state.entity_id;
       else delete button.dataset.entity;
     }
-    const rteSamples = (attrs.battery_samples ?? []).filter(([stamp]) => allTime || (socKey && stamp.startsWith(socKey)));
-    const rte = findMeasuredRte(rteSamples);
-    this._showMeasuredRte(rte, configured.battery_soc, timeZone);
+    this._showMeasuredRte(attrs.battery_efficiency);
     show("model-rte", Number.isFinite(efficiency) ? percent.format(efficiency) : "—");
     const series = isPastMonth
       ? (dashboard?.days ?? []).filter(([date]) => date.startsWith(month))
@@ -793,22 +791,33 @@ class JackerySavingsPanel extends HTMLElement {
     }
   }
 
-  _showMeasuredRte(rte, hasSoc, timeZone) {
+  _showMeasuredRte(rte) {
     const value = this.shadowRoot.getElementById("measured-rte");
     const note = this.shadowRoot.getElementById("measured-rte-note");
-    if (!rte) {
-      value.textContent = "—";
-      note.textContent = hasSoc
-        ? "Geen aaneengesloten reeks met laden, ontladen en gelijke begin- en eindstand in de bewaarde detailmetingen."
-        : "Koppel een accupercentagesensor om RTE te meten.";
-      return;
+    value.textContent = Number.isFinite(rte?.value) ? percent.format(rte.value) : "—";
+    const details = [];
+    if (!rte || rte.status === "no_soc") {
+      details.push("Koppel een accupercentagesensor om het praktijkrendement te schatten.");
+    } else if (rte.status === "duplicate_meters") {
+      details.push("Een energieteller is meer dan één keer gekoppeld. Gebruik elke accuteller één keer.");
+    } else {
+      if (rte.status === "waiting_for_meters") {
+        details.push("Wacht op de gekoppelde SOC- en accutellers.");
+      }
+      if (rte.low_soc === null && rte.status !== "waiting_for_meters") {
+        details.push("De gebruikelijke ondergrens wordt geleerd uit het ontlaadgedrag op meerdere dagen.");
+      } else if (rte.low_soc !== null) {
+        const progress = rte.value === null ? `${rte.cycles} van ${rte.required_cycles} bruikbare cycli` : `${rte.cycles} bruikbare cycli`;
+        details.push(`Laatste ${rte.window_days} dagen · ${progress} · ondergrens rond ${energy.format(rte.low_soc)}% SOC.`);
+        if (rte.cycles > 0) {
+          details.push(`${energy.format(rte.discharged_kwh)} kWh ontladen ÷ ${energy.format(rte.charged_kwh)} kWh geladen.`);
+        }
+      }
+      if (rte.rejected_cycles > 0) {
+        details.push(`Aantal uitgesloten cycli met een uitkomst boven 100% · ${rte.rejected_cycles}.`);
+      }
     }
-    const format = (stamp) => displayDate(stamp, { dateStyle: "short", timeStyle: "short" }, timeZone);
-    value.textContent = `${percent.format(rte.discharged / rte.charged)} bij ${energy.format(rte.soc)}% SOC`;
-    note.textContent = `${format(rte.start)} → ${format(rte.end)} · ${energy.format(rte.discharged)} kWh ontladen ÷ ${energy.format(rte.charged)} kWh geladen.`;
-    if (rte.discharged > rte.charged) {
-      note.textContent += " Een uitkomst boven 100% wijst op een meetverschil, bijvoorbeeld door SOC-afronding of vertraagde tellerupdates.";
-    }
+    note.textContent = details.join(" ");
   }
 
   _showSoc(node, boundary, timeZone) {

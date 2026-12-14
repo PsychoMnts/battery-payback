@@ -24,10 +24,12 @@ from .custom_contract import (
     CUSTOM_SUPPLIER, annual_export_brackets,
     annual_export_cost, custom_import_rate,
 )
+from .efficiency import BatteryEfficiency
 from .periods import PeriodTotals, correct_legacy_solar_value
 from .tariffs import END_OF_SALDERING, SUPPLIER_PROFILES, VAT_FACTOR, ExportRate
 
 _LOGGER = logging.getLogger(__name__)
+BATTERY_METERS = ("battery_charge", "pv_charge", "battery_discharge", "battery_export")
 
 
 class JackerySavingsCoordinator(DataUpdateCoordinator[dict]):
@@ -53,6 +55,7 @@ class JackerySavingsCoordinator(DataUpdateCoordinator[dict]):
         self.previous_entities: dict[str, str] = {}
         self.periods = PeriodTotals()
         self.activity = BatteryActivity()
+        self.battery_efficiency = BatteryEfficiency()
         self._loaded = False
 
     async def _async_update_data(self) -> dict:
@@ -68,6 +71,7 @@ class JackerySavingsCoordinator(DataUpdateCoordinator[dict]):
                 self.previous_entities = saved.get("previous_entities", {})
                 self.periods.restore(saved.get("periods", {}))
                 self.activity.restore(saved.get("activity", {}))
+                self.battery_efficiency.restore(saved.get("battery_efficiency", {}))
                 if not saved.get("legacy_solar_values_corrected"):
                     solar_configured = bool(self.config.get("solar"))
                     correct_legacy_solar_value(self.totals, solar_configured=solar_configured)
@@ -118,7 +122,21 @@ class JackerySavingsCoordinator(DataUpdateCoordinator[dict]):
         # Keep the dashboard and configuration available during a meter outage.
         # Leave the latest successful baselines and accounting record intact.
         if not meter_issues:
-            await self._async_book_interval(now, keys, values, rate, efficiency, active, managed)
+            self._book_interval(now, keys, values, rate, efficiency, active, managed)
+        soc_entity = self.config.get("battery_soc")
+        meter_entities = [keys[key] for key in BATTERY_METERS]
+        sources = [soc_entity, *meter_entities] if soc_entity else []
+        rte_changed = self.battery_efficiency.configure(sources)
+        rte_status = "no_soc"
+        if soc_entity:
+            configured_meters = [entity for entity in meter_entities if entity]
+            if len(configured_meters) != len(set(configured_meters)):
+                rte_status = "duplicate_meters"
+            else:
+                counters = tuple(values[key] if keys[key] else 0.0 for key in BATTERY_METERS)
+                rte_status = self.battery_efficiency.observe(now, self._read_soc(), counters)
+        if not meter_issues or soc_entity or rte_changed:
+            await self._async_save()
         dashboard_periods = self.periods.dashboard(now)
         dashboard_periods["estimate_coverage"] = {
             "activity_started_on": self.activity.started_on,
@@ -177,6 +195,7 @@ class JackerySavingsCoordinator(DataUpdateCoordinator[dict]):
             "inputs_available": {key: value is not None for key, value in values.items()},
             "dashboard_periods": dashboard_periods,
             "battery_samples": self.activity.samples,
+            "battery_efficiency": self.battery_efficiency.summary(rte_status),
             "soc_boundaries": self.activity.soc,
             "investment": {
                 "cost": self.config.get("battery_purchase_cost", 0),
@@ -184,7 +203,7 @@ class JackerySavingsCoordinator(DataUpdateCoordinator[dict]):
             },
         }
 
-    async def _async_book_interval(
+    def _book_interval(
         self, now: datetime, keys: dict, values: dict, rate: ExportRate,
         efficiency: float, active: dict | None, managed: bool,
     ) -> None:
@@ -268,8 +287,7 @@ class JackerySavingsCoordinator(DataUpdateCoordinator[dict]):
         previous_time = dt_util.parse_datetime(self.totals["last_updated"] or "")
         elapsed = now.timestamp() - previous_time.timestamp() if previous_time else 0
         consecutive = 0 < elapsed <= 450
-        battery_keys = ("battery_charge", "battery_discharge", "pv_charge", "battery_export")
-        complete = all(key in deltas for key in battery_keys if keys[key])
+        complete = all(key in deltas for key in BATTERY_METERS if keys[key])
         priced = price is not None and price_interval and (
             rate.value is not None or not (keys["pv_charge"] or keys["battery_export"])
         )
@@ -293,6 +311,8 @@ class JackerySavingsCoordinator(DataUpdateCoordinator[dict]):
         self.activity.add(now, price if price_interval else None, deltas, self._read_soc(), consecutive and complete, previous_time)
         self.totals["last_updated"] = now.isoformat()
         self.totals["data_quality"] = "estimated"
+
+    async def _async_save(self) -> None:
         await self.store.async_save({
             "legacy_solar_values_corrected": True,
             "totals": self.totals,
@@ -303,7 +323,9 @@ class JackerySavingsCoordinator(DataUpdateCoordinator[dict]):
             "contract_year_totals": self.contract_year_totals,
             "periods": self.periods.as_dict(),
             "activity": self.activity.as_dict(),
+            "battery_efficiency": self.battery_efficiency.as_dict(),
         })
+
     def _read_soc(self) -> float | None:
         entity_id = self.config.get("battery_soc")
         state = self.hass.states.get(entity_id) if entity_id else None

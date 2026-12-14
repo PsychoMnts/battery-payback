@@ -48,6 +48,7 @@ class InputHealth(CoordinatorEntity, BinarySensorEntity):
             "current_export_price": data.get("current_export_price"),
             "dashboard_periods": data.get("dashboard_periods"),
             "battery_samples": data.get("battery_samples"),
+            "battery_efficiency": data.get("battery_efficiency"),
             "soc_boundaries": data.get("soc_boundaries"),
             "investment": data.get("investment"),
             "settings_url": f"/config/integrations/integration/{DOMAIN}",

@@ -19,7 +19,11 @@ Battery Payback volgt hoeveel je thuisaccu netto oplevert en wanneer je de aansc
 
 ### Meetgegevens en schattingen
 
-Voor SOC kies je optioneel een batterijpercentage uit je accu-integratie. Het dashboard toont de eerste en laatste beschikbare SOC-meting binnen de gekozen periode. Het gemeten acculaad- en ontlaadrendement (RTE) gebruikt binnen die periode de langste aaneengesloten reeks met gelijke begin- en eindstand, gemeten laad- én ontlaadenergie en zonder ontbrekende energiemetingen. Bij de RTE staan de gebruikte tijden en kWh. De berekening gebruikt de bewaarde detailmetingen van circa 50 uur. Zonder afzonderlijke PV-laadmeter blijft de bronverdeling bij AC-laden onzeker.
+Voor SOC kies je optioneel een batterijpercentage uit je accu-integratie. Het dashboard toont de eerste en laatste beschikbare SOC-meting binnen de gekozen periode.
+
+Vanaf 0.7.1-beta.4 gebruikt het **geschat praktijkrendement (RTE)** de accutellers over de laatste 30 dagen. De integratie leert uit rustpunten na ontladen op minstens drie afgeronde meetdagen rond welk SOC de accu gewoonlijk stopt. Een cyclus begint en eindigt na minstens 15 minuten rust binnen die lage band. De accu moet tussendoor minstens 10 procentpunt hoger komen en minstens 0,25 kWh laden én ontladen. Bij een meetgat of tellerreset vervalt de lopende cyclus.
+
+Vanaf drie bruikbare cycli toont het dashboard de totale ontladen kWh gedeeld door de totale geladen kWh. Cycli boven 100% verschijnen als uitgesloten meetverschillen. Het rendement gebruikt een eigen meetvenster en hangt daardoor niet af van de gekozen dashboardperiode. De nieuwe bèta leert de ondergrens uit metingen vanaf de update. Als directe PV-lading of accu-export via aparte tellers loopt, koppel die tellers voor een volledige energiebalans. Zonder afzonderlijke PV-laadmeter blijft de bronverdeling bij AC-laden onzeker.
 
 De tijdlijn bewaart circa 50 uur aan nieuwe waarnemingen. Maandtotalen blijven maximaal 36 maanden beschikbaar. Daggrafieken voor eerdere maanden kunnen alleen dagen tonen die nog in het archief zitten. Een ontbrekende periode verschijnt als streepje in de vergelijking.
 

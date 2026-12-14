@@ -160,44 +160,6 @@ const activity = {
 const sampleInterval = 5 * 60000;
 const maxInterval = 7.5 * 60000;
 
-export function findMeasuredRte(samples) {
-  const firstAtSoc = new Map();
-  let charged = 0;
-  let discharged = 0;
-  let previousTime = NaN;
-  let longest = 0;
-  let match = null;
-
-  for (const [stamp, , grid, pv, home, exported, soc] of samples) {
-    const time = Date.parse(stamp);
-    const elapsed = time - previousTime;
-    previousTime = time;
-    if (!(elapsed > 0 && elapsed <= maxInterval) || !Number.isFinite(grid) || !Number.isFinite(home)) {
-      firstAtSoc.clear();
-      charged = discharged = 0;
-    } else {
-      charged += grid + (pv ?? 0);
-      discharged += home + (exported ?? 0);
-    }
-
-    if (!Number.isFinite(time) || !Number.isFinite(soc)) continue;
-    const first = firstAtSoc.get(soc);
-    if (!first) {
-      firstAtSoc.set(soc, { stamp, time, charged, discharged });
-      continue;
-    }
-    const duration = time - first.time;
-    if (duration > longest && charged > first.charged && discharged > first.discharged) {
-      longest = duration;
-      match = {
-        soc, start: first.stamp, end: stamp,
-        charged: charged - first.charged, discharged: discharged - first.discharged,
-      };
-    }
-  }
-  return match;
-}
-
 function activityBlocks(intervals) {
   const blocks = [];
   for (const interval of intervals) {
