@@ -51,6 +51,8 @@ class TestBatteryEfficiency(unittest.TestCase):
         replay = BatteryReplay()
         replay.train(13, 8, 12)
         self.assertIsNone(replay.summary()["low_soc"])
+        self.assertEqual(replay.summary()["matching_days"], 2)
+        self.assertEqual(replay.summary()["required_days"], 3)
         replay.train(14)
         self.assertEqual(replay.summary()["low_soc"], 12)
         replay.rest(13)
@@ -66,6 +68,18 @@ class TestBatteryEfficiency(unittest.TestCase):
         self.assertAlmostEqual(summary["charged_kwh"], 4)
         self.assertAlmostEqual(summary["discharged_kwh"], 3.4)
         self.assertAlmostEqual(summary["value"], 0.85)
+
+    def test_todays_rest_point_only_counts_after_midnight(self):
+        replay = BatteryReplay()
+        replay.train(13, 14)
+        replay.poll(65, ac=1)
+        replay.poll(12, home=0.88)
+        replay.rest(12)
+        self.assertEqual(replay.summary()["matching_days"], 2)
+        self.assertIsNone(replay.summary()["low_soc"])
+        replay.now += timedelta(days=1)
+        replay.poll(12)
+        self.assertEqual(replay.summary()["low_soc"], 12)
 
     def test_rejects_missing_meter_gap_reset_and_impossible_result(self):
         replay = BatteryReplay()

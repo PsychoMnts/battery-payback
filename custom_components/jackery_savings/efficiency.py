@@ -45,6 +45,7 @@ class BatteryEfficiency:
         self._previous: tuple[float, tuple[float, ...]] | None = None
         self._rest: Rest | None = None
         self._cycle: Cycle | None = None
+        self._matching_days = 0
         self._since_stop = 0.0
 
     def restore(self, saved: dict) -> None:
@@ -68,6 +69,7 @@ class BatteryEfficiency:
         self.low = None
         self.cycles.clear()
         self._previous = None
+        self._matching_days = 0
         self._break_cycle()
         return True
 
@@ -84,10 +86,12 @@ class BatteryEfficiency:
         ) >= REQUIRED_DAYS):
             return
         else:
-            low = next((
-                candidate for candidate in sorted(finished_days)
-                if sum(abs(soc - candidate) <= LOW_TOLERANCE for soc in finished_days) >= REQUIRED_DAYS
-            ), None)
+            support = {
+                candidate: sum(abs(soc - candidate) <= LOW_TOLERANCE for soc in finished_days)
+                for candidate in sorted(set(finished_days))
+            }
+            self._matching_days = max(support.values(), default=0)
+            low = next((candidate for candidate, days in support.items() if days >= REQUIRED_DAYS), None)
         if low == self.low or (low is not None and self.low is not None
                                and abs(low - self.low) <= LOW_TOLERANCE):
             return
@@ -192,8 +196,11 @@ class BatteryEfficiency:
         discharged = sum(cycle["discharged"] for cycle in usable)
         return {
             "status": status, "low_soc": self.low, "window_days": WINDOW_DAYS,
+            "matching_days": self._matching_days, "required_days": REQUIRED_DAYS,
             "cycles": count, "required_cycles": REQUIRED_CYCLES,
             "rejected_cycles": len(self.cycles) - count,
+            "rest_minutes": REST_SECONDS // 60, "min_rise": MIN_RISE,
+            "min_cycle_kwh": MIN_CYCLE_KWH, "low_tolerance": LOW_TOLERANCE,
             "charged_kwh": charged, "discharged_kwh": discharged,
             "value": discharged / charged if count >= REQUIRED_CYCLES else None,
         }

@@ -307,7 +307,7 @@ class JackerySavingsPanel extends HTMLElement {
               <h2><ha-icon icon="${icon}" aria-hidden="true"></ha-icon>${title}</h2>
               ${rows.map((row, i) => metricRow(row, i === 0 && accent !== "grid")).join("")}
               ${accent === "battery" ? `
-                <div class="info"><span>Geschat praktijkrendement (RTE)</span><strong id="measured-rte">—</strong></div>
+                <div class="info"><span>Geschat praktijkrendement (RTE)</span><strong id="measured-rte" aria-live="polite">Wacht op meetgegevens</strong></div>
                 <p class="note" id="measured-rte-note"></p>
                 <div class="info"><span>Ingesteld modelrendement</span><strong id="model-rte">—</strong></div>
                 <div class="info"><span>SOC over gekozen periode</span><strong id="overview-soc">—</strong></div>
@@ -794,21 +794,36 @@ class JackerySavingsPanel extends HTMLElement {
   _showMeasuredRte(rte) {
     const value = this.shadowRoot.getElementById("measured-rte");
     const note = this.shadowRoot.getElementById("measured-rte-note");
-    value.textContent = Number.isFinite(rte?.value) ? percent.format(rte.value) : "—";
     const details = [];
-    if (!rte || rte.status === "no_soc") {
+    let headline = "Wacht op meetgegevens";
+    if (!rte) {
+      details.push("Battery Payback heeft nog geen RTE-meetstatus ontvangen.");
+    } else if (rte.status === "no_soc") {
+      headline = "SOC-sensor nodig";
       details.push("Koppel een accupercentagesensor om het praktijkrendement te schatten.");
     } else if (rte.status === "duplicate_meters") {
+      headline = "Controleer de tellers";
       details.push("Een energieteller is meer dan één keer gekoppeld. Gebruik elke accuteller één keer.");
     } else {
+      headline = rte.low_soc === null ? "Ondergrens leren" : "Cycli verzamelen";
       if (rte.status === "waiting_for_meters") {
-        details.push("Wacht op de gekoppelde SOC- en accutellers.");
+        headline = "Wacht op sensoren";
+        details.push("Minstens één gekoppelde SOC-sensor of accuteller levert op dit moment geen bruikbare waarde.");
       }
-      if (rte.low_soc === null && rte.status !== "waiting_for_meters") {
-        details.push("De gebruikelijke ondergrens wordt geleerd uit het ontlaadgedrag op meerdere dagen.");
-      } else if (rte.low_soc !== null) {
-        const progress = rte.value === null ? `${rte.cycles} van ${rte.required_cycles} bruikbare cycli` : `${rte.cycles} bruikbare cycli`;
+      if (rte.low_soc === null) {
+        if (Number.isFinite(rte.matching_days)) {
+          details.push(`${rte.matching_days} van ${rte.required_days} afgeronde meetdagen met een lage accustand na ontladen binnen ${energy.format(rte.low_tolerance)} procentpunt van dezelfde waarde. Een rustpunt van vandaag telt pas na middernacht mee.`);
+        } else {
+          details.push("De gebruikelijke ondergrens wordt geleerd uit het ontlaadgedrag op meerdere dagen.");
+        }
+        details.push(`Daarna zijn ${rte.required_cycles} bruikbare cycli nodig voor een percentage.`);
+      } else {
+        const ready = Number.isFinite(rte.value);
+        const progress = ready ? `${rte.cycles} bruikbare cycli` : `${rte.cycles} van ${rte.required_cycles} bruikbare cycli`;
         details.push(`Laatste ${rte.window_days} dagen · ${progress} · ondergrens rond ${energy.format(rte.low_soc)}% SOC.`);
+        if (!ready && Number.isFinite(rte.min_cycle_kwh)) {
+          details.push(`Een cyclus telt mee als de accu vanaf die ondergrens minstens ${energy.format(rte.min_rise)} procentpunt stijgt, minstens ${energy.format(rte.min_cycle_kwh)} kWh laadt én ontlaadt en weer rond de ondergrens tot rust komt. Aan beide kanten is ${rte.rest_minutes} minuten rust nodig.`);
+        }
         if (rte.cycles > 0) {
           details.push(`${energy.format(rte.discharged_kwh)} kWh ontladen ÷ ${energy.format(rte.charged_kwh)} kWh geladen.`);
         }
@@ -817,6 +832,7 @@ class JackerySavingsPanel extends HTMLElement {
         details.push(`Aantal uitgesloten cycli met een uitkomst boven 100% · ${rte.rejected_cycles}.`);
       }
     }
+    value.textContent = Number.isFinite(rte?.value) ? percent.format(rte.value) : headline;
     note.textContent = details.join(" ");
   }
 
