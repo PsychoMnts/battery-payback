@@ -21,11 +21,18 @@ Battery Payback volgt hoeveel je thuisaccu netto oplevert en wanneer je de aansc
 
 Voor SOC kies je optioneel een batterijpercentage uit je accu-integratie. Het dashboard toont de eerste en laatste beschikbare SOC-meting binnen de gekozen periode.
 
-Vanaf 0.7.1-beta.4 gebruikt het **geschat praktijkrendement (RTE)** de accutellers over de laatste 30 dagen. De integratie leert uit rustpunten na ontladen op minstens drie afgeronde meetdagen rond welk SOC de accu gewoonlijk stopt. Een cyclus begint en eindigt na minstens 15 minuten rust binnen die lage band. De accu moet tussendoor minstens 10 procentpunt hoger komen en minstens 0,25 kWh laden én ontladen. Bij een meetgat of tellerreset vervalt de lopende cyclus.
+#### Praktijkrendement van de accu (RTE)
 
-Vanaf drie bruikbare cycli toont het dashboard de totale ontladen kWh gedeeld door de totale geladen kWh. Cycli boven 100% verschijnen als uitgesloten meetverschillen. Het rendement gebruikt een eigen meetvenster en hangt daardoor niet af van de gekozen dashboardperiode. De nieuwe bèta leert de ondergrens uit metingen vanaf de update. Als directe PV-lading of accu-export via aparte tellers loopt, koppel die tellers voor een volledige energiebalans. Zonder afzonderlijke PV-laadmeter blijft de bronverdeling bij AC-laden onzeker.
+Het geschatte praktijkrendement gebruikt de accutellers over de laatste 30 dagen. Koppel een SOC-sensor om de meting te starten. Het dashboard toont twee stappen totdat er genoeg gegevens zijn.
 
-Vanaf 0.7.1-beta.5 laat het dashboard tijdens **Ondergrens leren** zien hoeveel afgeronde meetdagen binnen de vereiste SOC-band vallen. Een rustpunt van vandaag telt mee na middernacht. Zodra de ondergrens bekend is, toont **Cycli verzamelen** hoeveel bruikbare cycli er zijn en wanneer een cyclus meetelt. Opgeslagen meetdagen en afgeronde cycli uit bèta 4 tellen mee.
+1. **Ondergrens leren.** De integratie zoekt minstens drie afgeronde dagen waarop de accu na ontladen rond hetzelfde lage SOC tot rust komt. Het dashboard telt de dagen die binnen twee procentpunt van dezelfde waarde vallen. Een rustpunt van vandaag telt mee na middernacht.
+2. **Cycli verzamelen.** Een cyclus begint en eindigt na minstens 15 minuten rust rond die ondergrens. Tussendoor moet de SOC minstens 10 procentpunt stijgen en moet de accu minstens 0,25 kWh laden én ontladen. Een meetgat of tellerreset onderbreekt de lopende cyclus.
+
+Zodra er drie bruikbare cycli zijn, deelt het dashboard de totale ontladen kWh door de totale geladen kWh. Het toont de gebruikte kWh en hoeveel cycli met een uitkomst boven 100% zijn uitgesloten. De geselecteerde dashboardperiode verandert dit meetvenster niet. Bij een update vanaf 0.7.0 begint de leerfase met nieuwe metingen. Opgeslagen RTE-meetdagen en afgeronde cycli uit 0.7.1-beta.4 en beta.5 tellen mee.
+
+Als directe PV-lading of accu-export via aparte tellers loopt, koppel die tellers voor een volledige energiebalans. Zonder afzonderlijke PV-laadmeter blijft de bronverdeling bij AC-laden onzeker.
+
+#### Tijdlijn en terugverdientijd
 
 De tijdlijn bewaart circa 50 uur aan nieuwe waarnemingen. Maandtotalen blijven maximaal 36 maanden beschikbaar. Daggrafieken voor eerdere maanden kunnen alleen dagen tonen die nog in het archief zitten. Een ontbrekende periode verschijnt als streepje in de vergelijking.
 
@@ -142,7 +149,7 @@ De automatische check in deze versie controleert of de vereiste meetinput beschi
 
 ## Installatie
 
-Werk een bestaande Jackery Savings Analyser-installatie bij via Marketplace of HACS. Battery Payback gebruikt dezelfde integratie, sensoren en meetgeschiedenis.
+Werk een bestaande Battery Payback- of Jackery Savings Analyser-installatie bij via Marketplace of HACS en herstart Home Assistant. De bestaande integratie, sensorkoppelingen en opgeslagen meetgeschiedenis worden hergebruikt.
 
 1. Open [Battery Payback in Home Assistant](https://my.home-assistant.io/redirect/hacs_repository/?owner=PsychoMnts&repository=battery-payback&category=integration). Hiermee open je de repository in Marketplace (Home Assistant 2026.11 en nieuwer) of HACS.
 2. Selecteer de gewenste versie en installeer de integratie. Herstart Home Assistant als daarom wordt gevraagd.
