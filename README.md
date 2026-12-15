@@ -8,12 +8,14 @@ Battery Payback volgt hoeveel je thuisaccu netto oplevert en wanneer je de aansc
 
 ![Overzicht met dagscore, maandnavigatie en besparingen per bron](docs/images/battery-payback-overzicht-v0.7.png)
 
-*De schermafbeeldingen tonen Battery Payback 0.7.0 met fictieve meetgegevens en tarieven. Blader met **Vorige maand** en **Volgende maand** door maanden met opgeslagen metingen.*
+*De schermafbeeldingen gebruiken fictieve meetgegevens en tarieven. Blader met **Vorige maand** en **Volgende maand** door maanden met opgeslagen metingen.*
 
 - **Overzicht** toont de dagscore en de bijdrage van accu en zonnepanelen. Kies **Dag**, **Maand**, **Jaar** of **Sinds begin meting**. Met **Vorige dag** en **Volgende dag** blader je door vandaag en maximaal 31 eerdere meetdagen. De kaarten tonen ook het eerste en laatste gemeten SOC binnen de gekozen periode. De uurgrafiek toont de uurgegevens die nog bewaard zijn.
 - **Analyse** combineert de laad- en ontlaadtijdlijn met het inkooptarief. Kies een meetdag en selecteer een punt met je muis of de pijltjestoetsen. De tabel vergelijkt de gekozen maand met de vorige maand en dezelfde maand een jaar eerder, in euro’s en kWh.
 - **Terugverdientijd** toont hoeveel van de investering is terugverdiend, welke metingen de schatting gebruikt en wanneer de accu naar verwachting is terugverdiend. Vul de kosten en startdatum in bij de opties van de integratie.
 - **Contract** toont je huidige tarieven en laat beheerders meerdere contracten bewaren en plannen. Voor Tibber zie je de tariefformules rond het einde van salderen. Voor een eigen contract zie je je ingevoerde tarieven, jaarbedragen en terugleverstaffels.
+
+![Terugverdientijd in Battery Payback 0.7.1 met de verwachte datum, het terugverdiende aandeel en de meetgegevens voor de prognose](docs/images/battery-payback-terugverdientijd-v0.7.1.png)
 
 ![Analyse met tijdlijn van de accu, stroomprijs en vergelijking per maand](docs/images/battery-payback-analyse-v0.7.png)
 
